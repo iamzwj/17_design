@@ -1,7 +1,7 @@
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
 import { useEffect, useMemo, useState } from 'react'
-import { getAdminOverview } from './api.js'
+import { getAdminOverview, getModelMarket } from './api.js'
 import { Icon } from './icons.jsx'
 import './adminStudio.css'
 
@@ -28,7 +28,61 @@ function ImageDetails({ item, onClose }) {
   </div>
 }
 
+const modelCategories = [['image', '图片'], ['video', '视频'], ['text', '大语言']]
+const modelStatuses = { available: '可用', failed: '巡检失败', timeout: '等待超时' }
+
+function ModelMarket() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [previous, setPrevious] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer
+    async function refresh() {
+      try {
+        setData(await getModelMarket(controller.signal))
+        setError('')
+      } catch (requestError) {
+        if (!controller.signal.aborted) setError(userError(requestError.message) || '模型巡检加载失败')
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 30_000)
+      }
+    }
+    void refresh()
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [])
+
+  const report = data?.reports[previous ? 1 : 0]
+  return <section className="model-market" aria-labelledby="model-market-title">
+    <header>
+      <div><h2 id="model-market-title">模型广场</h2><p>每天 {data?.schedule.join('、') || '09:00、13:30'}（北京时间）巡检并发布结果</p></div>
+      {data?.reports.length > 1 && <button type="button" onClick={() => setPrevious(!previous)}>{previous ? '查看最新结果' : '查看上次结果'}</button>}
+    </header>
+    {error && <p className="admin-error" role="alert">{error}</p>}
+    <p role="status">{[data?.running ? '本轮巡检中' : data?.interrupted ? '最近一轮巡检中断' : '', report ? `${report.slot} 批次 · ${displayTime(report.checkedAt)} 发布` : data ? '等待首轮巡检结果' : '加载巡检记录…'].filter(Boolean).join(' · ')}</p>
+    {data && <div className="model-market-grid">{['GRSAI', 'MAIzi'].map((provider) => (
+      <section className="model-market-provider" key={provider}>
+        <h3>{provider}</h3>
+        {modelCategories.map(([category, label]) => {
+          const models = data.models.filter((item) => item.provider === provider && item.category === category)
+          return <div className="model-market-category" key={category}>
+            <h4>{label}</h4>
+            {models.length ? <ul>{models.map(({ model, label: name }) => {
+              const result = report?.results.find((item) => item.model === model && item.provider === provider)
+              return <li key={model}>
+                <span>{name || model}{name && name !== model && <small>{model}</small>}</span>
+                <span className={`model-market-status ${result?.status || ''}`}>{modelStatuses[result?.status] || '待检测'}</span>
+              </li>
+            })}</ul> : <p>当前无接入模型</p>}
+          </div>
+        })}
+      </section>
+    ))}</div>}
+  </section>
+}
+
 export default function AdminStudio() {
+  const [section, setSection] = useState('accounts')
   const [overview, setOverview] = useState(null)
   const [selectedImage, setSelectedImage] = useState(null)
   const [expandedUsers, setExpandedUsers] = useState(() => new Set())
@@ -66,8 +120,12 @@ export default function AdminStudio() {
 
   return <section className="workspace admin-workspace">
     <div className="admin-page">
-      <header className="admin-heading"><div><span>ADMINISTRATION</span><h1>后台管理</h1><p>用户活跃、注册与图片生成数据概览。</p></div><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></header>
-      {error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
+      <header className={`admin-heading${section === 'models' ? ' admin-market-heading' : ''}`}><div><span>ADMINISTRATION</span><h1>后台管理</h1>{section === 'accounts' && <p>用户活跃、注册与图片生成数据概览。</p>}</div>{section === 'accounts' && <button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button>}</header>
+      <nav className="admin-sections" aria-label="后台管理功能">
+        <button type="button" aria-pressed={section === 'accounts'} onClick={() => setSection('accounts')}>账号概览</button>
+        <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
+      </nav>
+      {section === 'models' ? <ModelMarket/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-summary">{cards.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>
         <p className="admin-metric-note">活跃指生成过图片的用户；周日均活为近 7 天平均值，日期按北京时间统计。使用率为活跃用户占注册用户比例。注册率为白名单中已注册用户比例。</p>
         <h2 className="admin-users-heading">账号身份</h2>

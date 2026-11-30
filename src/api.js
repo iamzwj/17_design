@@ -127,8 +127,12 @@ export async function getCurrentAccount() {
   return data
 }
 
-export async function getAdminOverview() {
-  const response = await fetch(apiUrl('/api/admin/overview'), {
+export const getAdminOverview = () => getAdminData('/api/admin/overview')
+export const getModelMarket = (signal) => getAdminData('/api/admin/model-market', signal)
+
+async function getAdminData(path, signal) {
+  const response = await fetch(apiUrl(path), {
+    signal,
     cache: 'no-store',
     headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
   })

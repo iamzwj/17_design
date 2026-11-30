@@ -33,7 +33,9 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { installAuth, REGISTRATION_WHITELIST } from './auth.js'
 import { installTextTasks } from './textTasks.js'
-import { startTextModelHealth } from './textModelHealth.js'
+import { startTextModelHealth, TEXT_MODEL_OPTIONS } from './textModelHealth.js'
+import { createModelMarket } from './modelMarket.js'
+import { FILM_VIDEO_MODELS, SEEDANCE_MODELS } from '../shared/filmVideoModels.js'
 import { installSkills } from './skills.js'
 import { createSkillCompletion } from './skillCompletion.js'
 
@@ -614,8 +616,10 @@ async function saveVideoReference(source) {
   return `/api/video/assets/${fileName}`
 }
 
+const maiziTextModels = new Set(['gemini-4-carbon', ...LANGUAGE_MODELS])
+
 async function requestUpstream(endpoint, body, signal, timeoutMs = 180_000) {
-  const maizi = endpoint === '/v1/chat/completions' && ['gemini-4-carbon', 'gemini-3.7-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash'].includes(body?.model)
+  const maizi = endpoint === '/v1/chat/completions' && maiziTextModels.has(body?.model)
   const base = maizi ? (process.env.MAIZI_BASE_URL || 'https://api.maizitech.ai').replace(/\/$/, '') : apiBase
   const apiKey = maizi ? process.env.MAIZI_API_KEY : getApiKey()
   if (!apiKey) throw new Error('MaiziAI API Key 未配置')
@@ -2270,6 +2274,49 @@ app.delete('/api/waterfall/tasks/:id', requireAuth, async (req, res) => {
   const stopped = await stopWaterfallTask(task.id)
   res.json({ task: stopped, user: stopped?.userId === req.user.id ? refundCredits(req.user.id, 0) || req.user : req.user })
 })
+
+const modelMarket = createModelMarket({
+  dataDir: waterfallDataDir,
+  models: [
+    ...[...imageModels].filter((model) => !VIBBIT_IMAGE_MODELS.has(model)).map((model) => ({ provider: 'GRSAI', category: 'image', model })),
+    ...FILM_VIDEO_MODELS.filter(({ value }) => !SEEDANCE_MODELS.some((item) => item.value === value))
+      .map(({ value, label }) => ({ provider: 'GRSAI', category: 'video', model: value, label })),
+    ...TEXT_MODEL_OPTIONS.map(({ value, label }) => ({ provider: maiziTextModels.has(value) ? 'MAIzi' : 'GRSAI', category: 'text', model: value, label })),
+  ],
+  async probe({ category, model }) {
+    const signal = AbortSignal.timeout(category === 'video' ? 360_000 : 180_000)
+    if (category === 'text') {
+      const reply = await requestUpstream('/v1/chat/completions', {
+        model, stream: false, messages: [{ role: 'user', content: 'Reply with only the word OK.' }],
+      }, signal)
+      if (reply?.error || !completionText({ ...reply, choices: reply?.choices?.map(({ message }) => ({ message: { content: message?.content } })) })) {
+        throw new Error('No text output')
+      }
+      return
+    }
+    const prompt = 'A small blue cube on a neutral gray desk, fixed camera.'
+    let result = category === 'image'
+      ? await generateImage({ model, prompt, images: [], ratio: '1:1', size: '1024x1024', resolution: '1k', quality: 'low' }, { signal })
+      : await requestUpstream('/v1/api/generate', {
+          model, prompt, aspectRatio: model === 'minimax-h3' ? 'landscape' : '16:9',
+          images: [], resolution: '480p', duration: 2, replyType: 'async',
+        }, signal, 45_000)
+    const id = upstreamId(result)
+    while (id && (!upstreamStatus(result) || pendingUpstreamStatuses.has(upstreamStatus(result))) && !result?.error) {
+      await delay(5_000, undefined, { signal })
+      result = await requestUpstreamResult(id, signal)
+    }
+    if (!succeededUpstreamStatuses.has(upstreamStatus(result)) || !upstreamResultUrl(result)) throw new Error('No completed media output')
+  },
+})
+app.get('/api/admin/model-market', requireAdmin, (_req, res) => {
+  res.set('Cache-Control', 'no-store').json(modelMarket.read())
+})
+if (process.env.MODEL_MARKET_ENABLED === '1') {
+  const checkModelMarket = () => modelMarket.check().catch((error) => console.error('模型巡检失败', error.message))
+  setImmediate(checkModelMarket).unref()
+  setInterval(checkModelMarket, 15_000).unref()
+}
 
 app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const waterfallImages = waterfallTasks.flatMap((task) => (task.slots || [])
