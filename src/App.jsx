@@ -1620,7 +1620,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   async function imageReply(id) {
     const result = await waitForConversationImageTask(id)
     if (result.user) onUserUpdate(result.user)
-    return { urls: result.urls, content: '如果需要更专业的生图体验请用左侧功能区的【图片创作】功能' }
+    return { urls: result.urls }
   }
 
   function finishTask(id) {
@@ -1933,7 +1933,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         if (message.role === 'error') return <div ref={messageRef} className="error-message" key={index}><span><b>请求失败{message.elapsedMs != null ? ` · 耗时 ${formatElapsed(message.elapsedMs)}` : ''}</b>{message.content}</span></div>
         if (message.urls?.length) return <div ref={messageRef} className="text-answer chat-image-answer" key={message.taskId || index}>
           <ImageMessage message={message} onPreview={setPreviewImage}/>
-          <AnswerText content={message.content}/>
+          {message.content && message.content !== '如果需要更专业的生图体验请用左侧功能区的【图片创作】功能' && <AnswerText content={message.content}/>}
         </div>
         const presentationPlan = typeof message.content === 'string' && message.content.startsWith('[HTML演示稿规划]')
         const displayContent = presentationPlan ? message.content.replace(/^\[HTML演示稿规划\]\s*/, '').replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '').trimEnd() : message.content
