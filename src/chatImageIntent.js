@@ -1,4 +1,4 @@
-const explicitPosterRequest = /^(?:我(?:就)?(?:想要|要)|(?:请\s*)?(?:请给我|给我|发我|给我出|出))\s*(?:一张|一套|一组)?\s*(?:成品)?海报(?:图|成品)?[。！!]*$/u
+const explicitPosterRequest = /^(?:(?:我(?:就)?(?:想要|要)|(?:请\s*)?(?:给我出|给我|发我|出))\s*)?(?:一张|一套|一组)?\s*(?:成品)?海报(?:图|成品)?[。！!]*$/u
 
 export function isChatImageRequest(input, imageCount = 0) {
   const text = input.trim()

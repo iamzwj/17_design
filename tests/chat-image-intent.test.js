@@ -4,8 +4,9 @@ import { chatImagePrompt, isChatImageRequest } from '../src/chatImageIntent.js'
 
 test('a short poster request uses image generation and carries forward the brief', () => {
   assert.equal(isChatImageRequest('我要海报'), true)
+  assert.equal(isChatImageRequest('海报'), true)
   assert.equal(isChatImageRequest('给我一张海报。'), true)
-  const prompt = chatImagePrompt('我要海报', [
+  const prompt = chatImagePrompt('海报', [
     { role: 'user', content: '主标题不要加个人百万、门店百万、片区千万' },
     { role: 'assistant', content: '方案一和方案二共六张海报' },
   ])
