@@ -125,8 +125,9 @@ async function finish(id, taskId, owner) {
   active.add(taskId)
   try {
     const result = await waitForConversationImageTask(taskId)
-    const url = (taskStates.get(owner)?.cards[id]?.cropToFraming)
-      ? await cropPortraitPhoto(result.urls[0], id.endsWith('-half'))
+    const card = taskStates.get(owner)?.cards[id]
+    const url = card?.cropToFraming
+      ? await cropPortraitPhoto(result.urls[0], id.endsWith('-half'), card.applyYanxuanLogo)
       : result.urls[0]
     update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
   } catch (error) {
@@ -146,17 +147,10 @@ async function generate(season, owner = loadedKey) {
   const yanxuan = draft.uniformBusiness === yanxuanBusiness
   const { value: colorId, label: color } = resolveUniformColor(draft.uniformColor)
   if (!reference || (!generic && !yanxuan && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
-  update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, gender: draft.gender } } }), owner)
+  update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, ...(yanxuan && { applyYanxuanLogo: true }), gender: draft.gender } } }), owner)
   try {
     const images = [await compressReference(reference)]
     const female = !generic && !yanxuan && draft.gender === 'female'
-    if (yanxuan) {
-      for (const file of ['yanxuan-polo-reference.png', 'yanxuan-logo.png']) {
-        const response = await fetch(`/uniform-examples/${file}`)
-        if (!response.ok) throw new Error('研选家服装或 Logo 参考图加载失败，请重试')
-        images.push(await fileToDataUrl(await response.blob()))
-      }
-    }
     if (female) {
       const collarReferences = await Promise.all([
         '/pulin-collar-reference.png',
@@ -169,7 +163,7 @@ async function generate(season, owner = loadedKey) {
       images.push(...collarReferences)
     }
     const accessory = yanxuan
-      ? '第二张参考图只用于 POLO 衫的颜色、领型、白色纽扣和左胸位置。袖长服从本次款式。佩戴者左胸只使用第三张官方彩色研选家 Logo，严格保留原始图形、排列、比例及色值。禁止重排文字、添加胸牌、领花或领带。'
+      ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '59%、纵向 25%'}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
@@ -181,7 +175,7 @@ async function generate(season, owner = loadedKey) {
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || yanxuan ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}${yanxuan ? '除官方胸标外不加任何文字。' : '不加文字。'}`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || yanxuan ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
@@ -234,20 +228,30 @@ async function teamIdentityReference(source, index) {
   ctx.fillText(`人物 ${index + 1} / 同一人的原图与上半身细节`, 35, 65)
   return canvas.toDataURL('image/jpeg', .95)
 }
-async function cropPortraitPhoto(url, half) {
+async function cropPortraitPhoto(url, half, applyYanxuanLogo = false) {
   const image = await loadImage(url)
   const { naturalWidth, naturalHeight } = image
   const ratio = half ? 5 / 7 : 9 / 16
   const width = Math.min(naturalWidth, naturalHeight * ratio)
   const height = width / ratio
-  if (Math.abs(naturalWidth - width) < 1 && Math.abs(naturalHeight - height) < 1) return url
+  if (!applyYanxuanLogo && Math.abs(naturalWidth - width) < 1 && Math.abs(naturalHeight - height) < 1) return url
 
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width)
   canvas.height = Math.round(height)
   const x = (naturalWidth - width) / 2
   const y = half ? 0 : (naturalHeight - height) / 2
-  canvas.getContext('2d').drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
+  const context = canvas.getContext('2d')
+  context.drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
+  if (applyYanxuanLogo) {
+    const logo = await loadImage('/uniform-examples/yanxuan-logo.png')
+    const logoWidth = canvas.width * (half ? 0.135 : 0.08)
+    const logoHeight = logoWidth * logo.naturalHeight / logo.naturalWidth
+    const centerX = canvas.width * (half ? 0.67 : 0.59)
+    const centerY = canvas.height * (half ? 0.61 : 0.25)
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(logo, centerX - logoWidth / 2, centerY - logoHeight / 2, logoWidth, logoHeight)
+  }
   return canvas.toDataURL('image/png')
 }
 async function runTeamPipeline(owner) {
