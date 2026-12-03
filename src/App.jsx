@@ -1,3 +1,4 @@
+import { automaticChatSkill } from './automaticChatSkill.js'
 import { MAX_CHAT_HTML_CHARACTERS } from '../shared/chatTextLimits.js'
 import { chatImagePrompt, isChatImageRequest } from './chatImageIntent.js'
 import AnswerDiagram from './AnswerDiagram.jsx'
@@ -1662,10 +1663,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     if (conversation.status === 'running' && activeRequestsRef.current.size === 0 && conversation.textTasks?.length) {
       updateMessages(validTextMessages(conversation.messages))
       for (const task of conversation.textTasks) {
-        startTask(task.id, task.startedAt, { activityContext: task.activityContext, imageTaskId: task.imageTaskId })
+        startTask(task.id, task.startedAt, { activityContext: task.activityContext, imageTaskId: task.imageTaskId, layoutSkillId: task.layoutSkillId })
         void (task.imageTaskId ? imageReply(task.imageTaskId) : waitForTextTask(type === 'compliance' ? 'compliance' : 'text', task.id)).then(async (result) => {
           if (!messagesRef.current.some((message) => message.taskId === task.id)) {
-            updateMessages([...messagesRef.current, { role: 'assistant', taskId: task.id, complianceBrand: conversation.brand, content: result.content, urls: result.urls, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(task.startedAt).getTime() }])
+            updateMessages([...messagesRef.current, { role: 'assistant', taskId: task.id, complianceBrand: conversation.brand, content: result.content, urls: result.urls, layoutSkillId: task.layoutSkillId, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(task.startedAt).getTime() }])
           }
           if (type === 'strategy' && (task.activityContext || conversation.activityContext)?.format === 'content') {
             const pages = activityContentPages(result.content)
@@ -1804,7 +1805,16 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const generateImage = type === 'chat' && !hasChatHtml && isChatImageRequest(content, submittedAttachments.filter(file => file.kind === 'image').length)
     if (!generateImage && usesTextModel && !textModel) return
     const imagePrompt = generateImage ? chatImagePrompt(content, messagesRef.current) : content
-    const imageSkill = generateImage && chatSkill.selected?.targets?.includes('image') ? chatSkill.selected : null
+    const previousReply = messagesRef.current.at(-1)
+    const confirmingPlan = /^(?:确认(?:规划|方案|生成)?|按(?:此|这个|以上)(?:规划|方案)?(?:生成|制作)?|开始生成)[。！!\s]*$/.test(content)
+    const pendingSkillId = confirmingPlan && previousReply?.content?.startsWith('[HTML演示稿规划]') ? previousReply.layoutSkillId : null
+    const selectedChatSkill = type === 'chat' && (chatSkill.selected
+      || (pendingSkillId ? chatSkill.skills.find(skill => skill.id === pendingSkillId) : automaticChatSkill(chatSkill.skills, content, generateImage ? 'image' : 'chat')))
+    if (pendingSkillId && type === 'chat' && !selectedChatSkill) {
+      setAttachmentError('原规划所用 Skill 暂不可用，请重新选择 Skill 后确认')
+      return
+    }
+    const imageSkill = generateImage && selectedChatSkill?.targets?.includes('image') ? selectedChatSkill : null
     if (generateImage && submittedAttachments.length + (imageSkill?.referenceCount || 0) > 4) {
       setAttachmentError('生图最多使用 4 张参考图（含 Skill 自带参考图）')
       return
@@ -1821,7 +1831,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     }
     const startedAt = new Date().toISOString()
     const requestId = crypto.randomUUID()
-    startTask(requestId, startedAt, type === 'strategy' ? { activityContext: { ...activityContext } } : generateImage ? { generatingImage: true } : undefined)
+    startTask(requestId, startedAt, type === 'strategy' ? { activityContext: { ...activityContext } } : generateImage ? { generatingImage: true } : { layoutSkillId: selectedChatSkill?.id })
     // Clear the composer at submission time so a second task can be composed
     // while this request uploads and is being reviewed.
     setInput(''); setAttachments([]); setAttachmentError('')
@@ -1899,8 +1909,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         return { role: 'user', content: [{ type: 'text', text }, ...imageFiles.map((file) => ({ type: 'image_url', image_url: { url: file.src, detail: 'high' } }))] }
       })
       const systemPrompt = type === 'compliance' ? buildComplianceSystemPrompt(brand, copy.systemPrompt) : [copy.systemPrompt, type === 'strategy' && ACTIVITY_ANSWER_INSTRUCTIONS].filter(Boolean).join('\n\n')
-      const result = await generatePersistentText(type === 'compliance' ? 'compliance' : 'text', requestId, { messages: requestMessages, systemPrompt, webSearch, ...(usesTextModel ? { textModel } : {}), ...(type === 'chat' ? { imageAnalysisMode: 'general', knowledge: chatKnowledge } : {}), ...(type === 'chat' && chatSkill.id ? { skillId: chatSkill.id } : {}), searchQuery: type === 'strategy' ? [content, activityContext.identity, activityContext.scope, activityContext.campaign].filter(Boolean).join(' ') : content, ...(type === 'strategy' ? { activityContext, knowledge: {} } : {}), ...(type === 'compliance' ? { complianceBrand: brand } : {}) })
-      const completedMessages = messagesRef.current.some((message) => message.taskId === requestId) ? messagesRef.current : [...messagesRef.current, { role: 'assistant', taskId: requestId, content: result.content, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(startedAt).getTime() }]
+      const result = await generatePersistentText(type === 'compliance' ? 'compliance' : 'text', requestId, { messages: requestMessages, systemPrompt, webSearch, ...(usesTextModel ? { textModel } : {}), ...(type === 'chat' ? { imageAnalysisMode: 'general', knowledge: chatKnowledge } : {}), ...(selectedChatSkill ? { skillId: selectedChatSkill.id } : {}), searchQuery: type === 'strategy' ? [content, activityContext.identity, activityContext.scope, activityContext.campaign].filter(Boolean).join(' ') : content, ...(type === 'strategy' ? { activityContext, knowledge: {} } : {}), ...(type === 'compliance' ? { complianceBrand: brand } : {}) })
+      const completedMessages = messagesRef.current.some((message) => message.taskId === requestId) ? messagesRef.current : [...messagesRef.current, { role: 'assistant', taskId: requestId, content: result.content, layoutSkillId: selectedChatSkill?.id, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(startedAt).getTime() }]
       updateMessages(completedMessages)
       scrollToLatestResult()
       if (type === 'strategy') saveTaskState(completedMessages)
