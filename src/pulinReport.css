@@ -218,3 +218,25 @@
   line-height: 1;
 }
 .pr-portrait-remove:focus-visible { outline: 2px solid var(--dp-color-accent); outline-offset: 2px }
+
+.pulin-report .pr-portrait-row-compact {
+  align-items: center;
+  gap: 12px;
+}
+.pr-portrait-row-compact .pr-portrait-info { flex: 1 1 145px }
+.pr-portrait-row-compact .pr-portrait-actions {
+  flex: 1 1 auto;
+  align-items: center;
+  border-top: 0;
+  padding-top: 0;
+}
+.pr-portrait-row-compact .pr-portrait-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pr-portrait-row-compact .pr-portrait-field > span { white-space: nowrap }
+@media (max-width: 600px) {
+  .pr-portrait-row-compact .pr-portrait-actions { flex-basis: 100% }
+}

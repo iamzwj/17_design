@@ -481,7 +481,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
     <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}><div className="pr-portrait-heading"><h2>{portraitOnly ? '形象照与工装' : '生成着装照'}</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>
-      <div className="pr-portrait-row">
+      <div className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
         {view.portrait
           ? <div className="pr-portrait-reference">
             <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
