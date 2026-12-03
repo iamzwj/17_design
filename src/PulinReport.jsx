@@ -478,7 +478,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
       const urls = await Promise.all(files.map(async file => fileToDataUrl(await compressImageForUpload(file))))
       update(current => multiple ? { ...current, people: urls, ...(current.mode === 'single' || urls.length + (current.selectedWardrobe || []).length > 8 ? { selectedWardrobe: [] } : {}) } : { ...current, portrait: urls[0], wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }, owner)
       setError('')
-      onSave({ id: taskId, type: toolType, title, messages: [], activate: true })
+      if (!portraitOnly) registerDraft()
     } catch (uploadError) { setError(userError(uploadError.message) || '图片读取失败，请重试') }
   }
   function registerDraft() { onSave({ id: taskId, type: toolType, title, messages: [], activate: true }) }
@@ -497,6 +497,14 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     : view.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
   const showExample = !portraitOnly || (hasBusiness && (!showGender || Boolean(view.gender)))
   const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
+  function generateWardrobe() {
+    if (!hasBusiness) { setError('请选择业务后生成'); return }
+    if (!view.portrait) { setError('请先上传人物形象照'); return }
+    if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return }
+    setError('')
+    if (portraitOnly) registerDraft()
+    pendingSeasons.forEach(season => void generate(season))
+  }
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
   const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter)
   return <section className={portraitOnly ? "pulin-report pr-uniform-workspace" : "pulin-report"}>
@@ -524,7 +532,6 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           if (value === view.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
           update(current => ({ ...current, uniformBusiness: value, uniformColor: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
           setError('')
-          registerDraft()
         }} disabled={anyGenerating} portal/></div>}
         <div className="pr-portrait-actions">
           {showColor ? <div className="pr-portrait-field pr-portrait-style"><fieldset className="pr-segments" aria-label="职业装颜色" disabled={anyGenerating}>
@@ -540,7 +547,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>
-          {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={() => { if (!hasBusiness) { setError('请选择业务后生成'); return } if (!view.portrait) { setError('请先上传人物形象照'); return } if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return } setError(''); pendingSeasons.forEach(season => void generate(season)) }}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
+          {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={generateWardrobe}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
         </div>
       </div>
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
