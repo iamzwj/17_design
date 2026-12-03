@@ -153,3 +153,14 @@
 .activity-image-preview-trigger { display: block; max-width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
 .activity-image-output .activity-image-preview-trigger img { margin: 0; }
 .activity-image-download { padding: 6px 10px; border: 1px solid var(--dp-rule); border-radius: 8px; background: var(--dp-panel); color: var(--dp-ink); }
+
+.activity-image-results article:has(.activity-image-output) {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.activity-image-results article:has(.activity-image-output) > header {
+  max-width: 0;
+  min-width: 100%;
+  overflow-wrap: anywhere;
+}
