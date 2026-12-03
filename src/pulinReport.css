@@ -286,7 +286,34 @@
   padding: 6px 14px;
 }
 
-.pulin-report .pr-portrait-business .composer-select-trigger { height: 42px; min-height: 42px }
+/* Keep the business selector, option groups and primary action on one control baseline. */
+.pr-uniform-workspace .pr-portrait-row-compact {
+  --uniform-control-height: 42px;
+  gap: 10px;
+}
+.pr-uniform-workspace .pr-portrait-row-compact .pr-portrait-actions { gap: 10px }
+.pr-uniform-workspace .pr-portrait-row-compact .pr-portrait-business { width: 100% }
+.pulin-report.pr-uniform-workspace .pr-portrait-row-compact :is(.composer-select-trigger, .pr-segments, .pr-generate-all) {
+  box-sizing: border-box;
+  height: var(--uniform-control-height);
+  min-height: var(--uniform-control-height);
+}
+.pr-uniform-workspace .pr-portrait-row-compact .pr-segments > label {
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+@media (min-width: 1151px) {
+  .pulin-report.pr-uniform-workspace .pr-portrait-row-compact {
+    grid-template-columns: auto minmax(115px, max-content) minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .pr-uniform-workspace .pr-portrait-row-compact .pr-portrait-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
 
 .pr-uniform-results .pr-example-label {
   display: block;
