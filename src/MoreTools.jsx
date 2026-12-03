@@ -5,6 +5,6 @@ import PulinReport from './PulinReport.jsx'
 
 export default function MoreTools({ tool, user, onLogin, conversation, onSave }) {
   const taskId = useRef(conversation?.id || crypto.randomUUID())
-  if (tool === 'pulin-report') return <PulinReport user={user} onLogin={onLogin} taskId={taskId.current} onSave={onSave}/>
+  if (['pulin-report', 'uniform-photo'].includes(tool)) return <PulinReport portraitOnly={tool === 'uniform-photo'} user={user} onLogin={onLogin} taskId={taskId.current} onSave={onSave}/>
   return tool === 'qr' ? <QrBatchStudio/> : <PleaseDayAvatarStudio/>
 }

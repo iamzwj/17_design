@@ -32,7 +32,7 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
   app.put(`${route}/:id`, requireAuth, (req, res) => {
     const { record, importOnly, metadataOnly } = req.body || {}
     const id = req.params.id
-    if (!id || id.length > 200 || record?.id !== id || !['chat', 'strategy', 'image', 'compliance', 'pulin-report'].includes(record.type)) {
+    if (!id || id.length > 200 || record?.id !== id || !['chat', 'strategy', 'image', 'compliance', 'pulin-report', 'uniform-photo'].includes(record.type)) {
       return res.status(400).json({ error: '对话数据无效' })
     }
     const prior = read.get(req.user.id, id)

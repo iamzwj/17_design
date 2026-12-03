@@ -87,6 +87,7 @@ const MORE_WORKSPACE_TITLES = {
   'please-day': ['AVATAR FRAME', '头像框制作'],
   qr: ['BATCH COMPOSER', '二维码批量制作'],
   'pulin-report': ['PULIN REPORT', '朴邻战报制作'],
+  'uniform-photo': ['UNIFORM PHOTO', '工装照制作'],
 }
 
 const RATIO_OPTIONS = [
@@ -409,7 +410,7 @@ function conversationTitle(conversation) {
   return firstUserMessage?.content?.trim().slice(0, 22) || '未命名对话'
 }
 
-const cloudConversation = record => ['chat', 'strategy', 'image', 'compliance', 'pulin-report'].includes(record?.type)
+const cloudConversation = record => ['chat', 'strategy', 'image', 'compliance', 'pulin-report', 'uniform-photo'].includes(record?.type)
 
 function useConversationFocus() {
   return useRef(null)
@@ -656,6 +657,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
           {expandedMenu === 'more' && <div className="module-submenu" role="menu" aria-label="实用工具列表">
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>工装照制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'qr' ? 'true' : undefined} className={active === 'more' && moreTool === 'qr' ? 'active' : ''} onClick={() => { onSelectMoreTool('qr'); onClose() }}>二维码批量制作</button>
           </div>}
         </div> : <button key={item.id} disabled={item.disabled} className={active === item.id ? 'active' : ''} onClick={() => { if (item.disabled) return; setExpandedMenu(null); onChange(item.id); onClose() }}><Icon name={item.icon} size={17}/><b>{item.label}</b></button>)}
@@ -1991,7 +1993,7 @@ export default function App() {
     return () => window.removeEventListener('dgen-storage-unavailable', warn)
   }, [])
   const localPreviewParams = new URLSearchParams(window.location.search)
-  const directPulinReport = localPreviewParams.get('module') === 'pulin-report'
+  const directPulinReport = ['pulin-report', 'uniform-photo'].includes(localPreviewParams.get('module'))
   const directAvatarTool = localPreviewParams.get('tool') === 'avatar'
   const directCompliance = localPreviewParams.get('module') === 'compliance'
   const directContent = localPreviewParams.get('module') === 'content'
@@ -2012,12 +2014,12 @@ export default function App() {
     const url = new URL(window.location.href)
     if (active !== 'film') url.searchParams.delete('filmProject')
     if (active === 'strategy' || active === 'film' || KNOWLEDGE_SECTIONS.some((item) => item.id === active)) url.searchParams.set('module', active)
-    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || (url.searchParams.get('module') === 'pulin-report' && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
+    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || (['pulin-report', 'uniform-photo'].includes(url.searchParams.get('module')) && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
       for (const key of ['module', 'brand', 'document', 'version', 'material', 'filmProject', 'conversation']) url.searchParams.delete(key)
     }
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }, [active])
-  const [moreTool, setMoreTool] = useState(() => directPulinReport ? 'pulin-report' : 'please-day')
+  const [moreTool, setMoreTool] = useState(() => directPulinReport ? localPreviewParams.get('module') : 'please-day')
   const [imageMode, setImageMode] = useState(() => readWorkspaceStorage(IMAGE_MODE_KEY) === 'dialogue' ? 'dialogue' : 'waterfall')
   const [pendingImageMode, setPendingImageMode] = useState(null)
   const [theme, setTheme] = useState(() => {
@@ -2070,7 +2072,7 @@ export default function App() {
       const url = new URL(window.location.href)
       const linkedId = url.searchParams.get('conversation')
       const linkedType = url.searchParams.get('module')
-      let record = ['strategy', 'pulin-report'].includes(linkedType) &&
+      let record = ['strategy', 'pulin-report', 'uniform-photo'].includes(linkedType) &&
         restored.find(c => c.id === linkedId && c.type === linkedType && !c.archived && !c.deleted)
       if (record?.cloudSummary) {
         try {
@@ -2219,14 +2221,14 @@ export default function App() {
       const { id, status } = event.detail || {}
       if (!id) return
       updateConversations(current => {
-        const item = current.find(record => record.id === id && record.type === 'pulin-report')
+        const item = current.find(record => record.id === id && ['pulin-report', 'uniform-photo'].includes(record.type))
         if (!item || (item.status || 'idle') === status) return current
         return current.map(record => record.id === id ? { ...record, status, ...(status === 'running' ? { updatedAt: new Date().toISOString() } : {}) } : record)
       })
     }
     window.addEventListener('pulin-report-status', statusChanged)
     let active = true
-    const ids = conversations.filter(item => item.type === 'pulin-report' && item.status === 'running').map(item => item.id)
+    const ids = conversations.filter(item => ['pulin-report', 'uniform-photo'].includes(item.type) && item.status === 'running').map(item => item.id)
     if (ids.length) void import('./PulinReport.jsx').then(({ resumePulinReportTasks }) => { if (active) ids.forEach(id => void resumePulinReportTasks(id)) })
     return () => { active = false; window.removeEventListener('pulin-report-status', statusChanged) }
   }, [user, historyReady, conversationStorageKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2243,7 +2245,7 @@ export default function App() {
     const { activate, openNew, ...conversationUpdate } = update
     if (activate && activeWorkspace.current === workspaceToken) {
       setActiveConversationId(update.id)
-      if (['strategy', 'pulin-report'].includes(update.type)) { const url = new URL(window.location.href); url.searchParams.set('module', update.type); url.searchParams.set('conversation', update.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
+      if (['strategy', 'pulin-report', 'uniform-photo'].includes(update.type)) { const url = new URL(window.location.href); url.searchParams.set('module', update.type); url.searchParams.set('conversation', update.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
     }
     if (openNew) setWorkspaceToken((value) => value + 1)
     setConversations((current) => {
@@ -2277,7 +2279,7 @@ export default function App() {
   }
 
   function selectMoreTool(tool) {
-    if (!user && !['please-day', 'qr'].includes(tool)) { setLoginPromptModule('more-qr'); return }
+    if (!user && !['please-day', 'qr', 'uniform-photo'].includes(tool)) { setLoginPromptModule('more-qr'); return }
     const url = new URL(window.location.href)
     if (tool === 'please-day') url.searchParams.set('tool', 'avatar')
     else url.searchParams.delete('tool')
@@ -2340,7 +2342,7 @@ export default function App() {
         return
       }
     }
-    if (['strategy', 'pulin-report'].includes(conversation.type)) { const url = new URL(window.location.href); url.searchParams.set('module', conversation.type); url.searchParams.set('conversation', conversation.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
+    if (['strategy', 'pulin-report', 'uniform-photo'].includes(conversation.type)) { const url = new URL(window.location.href); url.searchParams.set('module', conversation.type); url.searchParams.set('conversation', conversation.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
     setFilmDeepLink(null)
     setArchiveViewOpen(false)
     if (conversation.unreadComplete || conversation.messages?.some(isFailureMessage)) {
@@ -2352,7 +2354,7 @@ export default function App() {
       setImageMode('dialogue')
       writeWorkspaceStorage(IMAGE_MODE_KEY, 'dialogue')
     }
-    if (conversation.type === 'pulin-report') { setMoreTool('pulin-report'); setActive('more') }
+    if (['pulin-report', 'uniform-photo'].includes(conversation.type)) { setMoreTool(conversation.type); setActive('more') }
     else setActive(conversation.type)
     setActiveConversationId(conversation.id)
     setWorkspaceToken((value) => value + 1)
@@ -2460,7 +2462,7 @@ export default function App() {
       ? <WeeklyReports key={workspaceToken} copyLink={copyToClipboard}/>
     : active === 'admin'
       ? <AdminStudio key={workspaceToken}/>
-    : active === 'more' && moreTool === 'pulin-report' && user && historyReady !== conversationStorageKey
+    : active === 'more' && ['pulin-report', 'uniform-photo'].includes(moreTool) && user && historyReady !== conversationStorageKey
       ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading>
     : active === 'more'
       ? <MoreTools key={workspaceToken} tool={moreTool} user={user} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
