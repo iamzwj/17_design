@@ -657,10 +657,9 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
         </div> : item.id === 'more' ? <div className="more-tool-nav" key={item.id}>
           <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'more'} onClick={() => { if (item.disabled) return; toggleMenu('more'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'more' && <div className="module-submenu" role="menu" aria-label="实用工具列表">
-            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>工装照制作</button>
-            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'qr' ? 'true' : undefined} className={active === 'more' && moreTool === 'qr' ? 'active' : ''} onClick={() => { onSelectMoreTool('qr'); onClose() }}>二维码批量制作</button>
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
           </div>}
         </div> : <button key={item.id} disabled={item.disabled} className={active === item.id ? 'active' : ''} onClick={() => { if (item.disabled) return; setExpandedMenu(null); onChange(item.id); onClose() }}><Icon name={item.icon} size={17}/><b>{item.label}</b></button>)}
       </nav>
