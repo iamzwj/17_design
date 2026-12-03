@@ -481,7 +481,8 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传个人形象照，选择业务后生成工装照。' : '生成标准着装照，或直接制作个人及团队战报。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}</header>
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
-    <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}><div className="pr-portrait-heading"><h2>{portraitOnly ? '形象照与工装' : '生成着装照'}</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>
+    {portraitOnly && <div className="pr-portrait-heading pr-portrait-history-row"><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
+    <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}>{!portraitOnly && <div className="pr-portrait-heading"><h2>生成着装照</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
       <div className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
         {view.portrait
           ? <div className="pr-portrait-reference">
@@ -504,11 +505,11 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           registerDraft()
         }} disabled={anyGenerating} portal/></div>}
         <div className="pr-portrait-actions">
-          {(portraitOnly || showGender) && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}><span>款式</span><fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
+          {(portraitOnly || showGender) && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}>{!portraitOnly && <span>款式</span>}<fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
           </fieldset></div>}
-          <div className="pr-portrait-field pr-portrait-framing"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
+          <div className="pr-portrait-field pr-portrait-framing">{!portraitOnly && <span>构图</span>}<fieldset className="pr-segments" aria-label="构图">
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>

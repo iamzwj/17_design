@@ -251,3 +251,4 @@
   .pr-portrait-row-compact .pr-portrait-actions .pr-portrait-field { flex-wrap: wrap }
   .pr-portrait-row-compact .pr-generate-all { grid-column: 1 / -1 }
 }
+.pr-portrait-history-row { justify-content: flex-end; margin-bottom: 10px }
