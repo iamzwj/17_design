@@ -482,7 +482,13 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}><div className="pr-portrait-heading"><h2>{portraitOnly ? '形象照与工装' : '生成着装照'}</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>
       <div className="pr-portrait-row">
         {view.portrait
-          ? <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
+          ? <div className="pr-portrait-reference">
+            <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
+            <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" disabled={anyGenerating} onClick={() => {
+              update(current => ({ ...current, portrait: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: '', cards: {}, selected: '' }))
+              setError('')
+            }}>×</button>
+          </div>
           : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         <div className="pr-portrait-info">
           <strong>个人形象照</strong>
