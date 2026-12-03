@@ -1802,9 +1802,12 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : '请审核我上传的文件。') : '')
     const needsImageUpload = submittedAttachments.some((file) => file.kind === 'image' && file.src?.startsWith('data:image/'))
     if (!content || (needsImageUpload && uploadingImageAttachmentsRef.current)) return
-    const generateImage = type === 'chat' && !hasChatHtml && isChatImageRequest(content, submittedAttachments.filter(file => file.kind === 'image').length)
+    const generateImage = type === 'chat' && isChatImageRequest(content, submittedAttachments.filter(file => file.kind === 'image').length)
     if (!generateImage && usesTextModel && !textModel) return
-    const imagePrompt = generateImage ? chatImagePrompt(content, messagesRef.current) : content
+    const imagePrompt = generateImage ? [
+      chatImagePrompt(content, messagesRef.current),
+      ...submittedAttachments.filter(file => file.kind === 'text').map(file => `参考文件：${file.name}\n${file.content.slice(0, 6000)}`),
+    ].join('\n\n') : content
     const previousReply = messagesRef.current.at(-1)
     const confirmingPlan = /^(?:确认(?:规划|方案|生成)?|按(?:此|这个|以上)(?:规划|方案)?(?:生成|制作)?|开始生成)[。！!\s]*$/.test(content)
     const pendingSkillId = confirmingPlan && previousReply?.content?.startsWith('[HTML演示稿规划]') ? previousReply.layoutSkillId : null
@@ -1815,7 +1818,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       return
     }
     const imageSkill = generateImage && selectedChatSkill?.targets?.includes('image') ? selectedChatSkill : null
-    if (generateImage && submittedAttachments.length + (imageSkill?.referenceCount || 0) > 4) {
+    if (generateImage && submittedAttachments.filter(file => file.kind === 'image').length + (imageSkill?.referenceCount || 0) > 4) {
       setAttachmentError('生图最多使用 4 张参考图（含 Skill 自带参考图）')
       return
     }
@@ -1988,7 +1991,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           <input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.xml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/*" onChange={addComplianceFiles}/>
           <ComposerSelect className="compliance-brand-select" label="选择审核品牌" placeholder="请选择审核品牌或项目" value={brand} options={COMPLIANCE_BRANDS} onChange={(value) => { setBrand(value); setAttachmentError('') }}/>
         </div> : <div className="text-tools">{type === 'chat' && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? 'Gemini 3.7 Flash' : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}</div>}
-        <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && !hasChatHtml && isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
+        <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
       </div></div>{attachmentError && <small className="composer-note error">{attachmentError}</small>}</div>
     {previewImage && <ImagePreview url={previewImage.url || previewImage} urls={previewImage.urls} prompt={previewImage.prompt} onClose={() => setPreviewImage(null)}/>}
   </section>

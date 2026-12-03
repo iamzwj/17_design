@@ -19,3 +19,20 @@ test('poster questions and copy requests keep the text path', () => {
     assert.equal(isChatImageRequest(text), false)
   }
 })
+
+test('visual deliverables and direct edits use the image route', () => {
+  for (const [text, count] of [
+    ['设计一张社区活动海报，标题为邻里节', 0],
+    ['可以做一张复古杂志风的封面吗？', 0],
+    ['按上面的方案出图', 0],
+    ['生成一张图片，用下面这段提示词：一只猫', 0],
+    ['把这张图的背景换成白色', 1],
+    ['把天空调亮一点', 1],
+  ]) assert.equal(isChatImageRequest(text, count), true, text)
+})
+
+test('requests for text, code or analysis keep the chat route', () => {
+  for (const text of ['生成一张海报的提示词', '帮我分析这张照片', '给我找一张猫咪照片', '把这张海报做成 HTML', '如何设计一张海报？']) {
+    assert.equal(isChatImageRequest(text, 1), false, text)
+  }
+})
