@@ -1,7 +1,9 @@
+import ImagePreview from './ImagePreview.jsx'
+import { userError } from './userErrors.js'
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { useEffect, useRef, useState } from 'react'
 import { extractPresentation, presentationPreview } from './htmlPresentation.js'
-import { createConversationImageTask, getAuthToken, waitForConversationImageTask } from './api.js'
+import { createConversationImageTask, downloadGeneratedImage, getAuthToken, waitForConversationImageTask } from './api.js'
 import { knowledgeRequest } from './knowledgeApi.js'
 import { DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION } from './imageModels.js'
 
@@ -69,8 +71,23 @@ export function groupActivityImages(messages, records) {
 }
 
 export function ActivityImageResults({ records, onRetry }) {
+  const [preview, setPreview] = useState(null)
+  async function download(url, prompt) {
+    try {
+      await downloadGeneratedImage(url, prompt)
+    } catch (error) {
+      window.alert(`下载失败：${userError(error.message) || '请稍后重试'}`)
+    }
+  }
   if (!records.length) return null
-  return <div className="activity-image-results">{records.map(r => <article key={r.id}><header><b>{r.context.pageTitle || '活动图片'}</b><span>{r.context.identity || '按需求创作'} · {r.context.scope || '未指定属地'}</span></header>{['running', 'submitting'].includes(r.status) ? <p role="status">正在生成图片，切换模块后可回来查看…</p> : r.status === 'failed' ? <div><p role="alert">{r.error}</p>{r.retryable && onRetry && <button type="button" onClick={() => onRetry(r.id)}>重新生成（消耗积分）</button>}</div> : r.urls.map(url => <a key={url} href={url} target="_blank" rel="noreferrer"><img src={url} alt={r.prompt}/></a>)}</article>)}</div>
+  return <div className="activity-image-results">{records.map(r => <article key={r.id}><header><b>{r.context.pageTitle || '活动图片'}</b><span>{r.context.identity || '按需求创作'} · {r.context.scope || '未指定属地'}</span></header>{['running', 'submitting'].includes(r.status) ? <p role="status">正在生成图片，切换模块后可回来查看…</p> : r.status === 'failed' ? <div><p role="alert">{r.error}</p>{r.retryable && onRetry && <button type="button" onClick={() => onRetry(r.id)}>重新生成（消耗积分）</button>}</div> : r.urls.map(url => <div key={url} className="activity-image-output">
+    <button type="button" className="activity-image-preview-trigger" aria-label="预览图片" onClick={() => setPreview({ url, urls: r.urls, prompt: r.prompt })}>
+      <img src={url} alt={r.prompt}/>
+    </button>
+    <button type="button" className="activity-image-download" onClick={() => download(url, r.prompt)}>下载图片</button>
+  </div>)}</article>)}
+    {preview && <ImagePreview {...preview} onClose={() => setPreview(null)}/>}
+  </div>
 }
 
 export function activityContentPages(content) {

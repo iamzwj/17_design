@@ -148,3 +148,8 @@
 @media (min-width: 850px) {
   .activity-actions:has(button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+
+.activity-image-output { display: grid; justify-items: start; gap: 8px; margin-top: 16px; }
+.activity-image-preview-trigger { display: block; max-width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.activity-image-output .activity-image-preview-trigger img { margin: 0; }
+.activity-image-download { padding: 6px 10px; border: 1px solid var(--dp-rule); border-radius: 8px; background: var(--dp-panel); color: var(--dp-ink); }
