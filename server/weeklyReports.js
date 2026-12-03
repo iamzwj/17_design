@@ -73,6 +73,11 @@ export function reportWeek(now = Date.now()) {
   return { id: date(friday), from: date(friday - 4 * day), to: date(friday) }
 }
 
+export function nextWeeklyReportAt(now = Date.now()) {
+  const { to } = reportWeek(now)
+  return Date.parse(to + 'T09:00:00+08:00') + 7 * day
+}
+
 export function renderWeeklyReport({ from, to, summary, sections, verification = [] }) {
   const period = `${from.slice(0, 4)} 年 ${Number(from.slice(5, 7))} 月 ${Number(from.slice(8, 10))} 日 — ${from.slice(0, 4) === to.slice(0, 4) ? '' : to.slice(0, 4) + ' 年 '}${Number(to.slice(5, 7))} 月 ${Number(to.slice(8, 10))} 日`
   const features = sections.map(section => ({
@@ -221,16 +226,17 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
       .set('X-Robots-Tag', 'noindex, nofollow').type('html').send(report.html || renderWeeklyReport(report))
   })
   if (process.env.NODE_ENV === 'production') {
-    let nextAttempt = 0
-    const tick = () => {
-      if (generating || Date.now() < nextAttempt) return
-      void generate().catch(error => {
-        nextAttempt = Date.now() + 30 * 60_000
+    const tick = async () => {
+      const nextFriday = nextWeeklyReportAt()
+      let nextRun = nextFriday
+      try {
+        await generate()
+      } catch (error) {
+        nextRun = Math.min(nextFriday, Date.now() + 30 * 60_000)
         console.error('weekly-report', error.message)
-      })
+      }
+      setTimeout(tick, Math.max(0, nextRun - Date.now())).unref()
     }
-    const timer = setInterval(tick, 60_000)
-    timer.unref()
-    setTimeout(tick, 60_000).unref()
+    setImmediate(tick).unref()
   }
 }
