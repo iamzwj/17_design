@@ -158,14 +158,20 @@ async function generate(season, owner = loadedKey) {
       }
     }
     if (female) {
-      const collarResponse = await fetch('/pulin-collar-reference.png')
-      if (!collarResponse.ok) throw new Error('着装参考图加载失败，请重试')
-      images.push(await fileToDataUrl(await collarResponse.blob()))
+      const collarReferences = await Promise.all([
+        '/pulin-collar-reference.png',
+        '/pulin-collar-emblem-reference.png',
+      ].map(async path => {
+        const response = await fetch(path)
+        if (!response.ok) throw new Error('着装参考图加载失败，请重试')
+        return fileToDataUrl(await response.blob())
+      }))
+      images.push(...collarReferences)
     }
     const accessory = yanxuan
       ? '第二张参考图只用于 POLO 衫的颜色、领型、白色纽扣和左胸位置。袖长服从本次款式。佩戴者左胸只使用第三张官方彩色研选家 Logo，严格保留原始图形、排列、比例及色值。禁止重排文字、添加胸牌、领花或领带。'
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
-      ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，顶部是浅色圆底配深灰色向右飞鸟剪影。严格参照参考图的徽记。禁止长领带和横向蝴蝶结。'
+      ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
     const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
     const clothes = generic
@@ -175,7 +181,7 @@ async function generate(season, owner = loadedKey) {
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || yanxuan ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。${framing}${yanxuan ? '除官方胸标外不加任何文字。' : '不加文字。'}`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || yanxuan ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}${yanxuan ? '除官方胸标外不加任何文字。' : '不加文字。'}`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
@@ -230,16 +236,19 @@ async function teamIdentityReference(source, index) {
 }
 async function cropPortraitPhoto(url, half) {
   const image = await loadImage(url)
-  const canvas = document.createElement('canvas')
-  canvas.width = half ? 750 : 576
-  canvas.height = half ? 1050 : 1024
-  const ratio = canvas.width / canvas.height
-  const width = Math.min(image.width, image.height * ratio)
+  const { naturalWidth, naturalHeight } = image
+  const ratio = half ? 5 / 7 : 9 / 16
+  const width = Math.min(naturalWidth, naturalHeight * ratio)
   const height = width / ratio
-  const x = (image.width - width) / 2
-  const y = half ? 0 : (image.height - height) / 2
+  if (Math.abs(naturalWidth - width) < 1 && Math.abs(naturalHeight - height) < 1) return url
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width)
+  canvas.height = Math.round(height)
+  const x = (naturalWidth - width) / 2
+  const y = half ? 0 : (naturalHeight - height) / 2
   canvas.getContext('2d').drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.92)
+  return canvas.toDataURL('image/png')
 }
 async function runTeamPipeline(owner) {
   const runtime = 'team-pipeline:' + owner
