@@ -104,3 +104,47 @@
 .activity-workspace .activity-strategy{box-sizing:border-box;width:100%;max-width:var(--activity-column-width)}
 .activity-workspace .activity-actions button[aria-pressed=true],.activity-workspace .activity-shortcuts>button[aria-pressed=true]{border-color:var(--dp-highlight)}
 .activity-workspace .activity-actions button>svg:first-child{color:var(--dp-highlight)}
+
+.activity-proposal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  text-align: left;
+}
+.activity-proposal-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+.activity-proposal-fields input,
+.activity-proposal-fields button {
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid var(--dp-rule);
+  border-radius: 9px;
+  padding: 7px 11px;
+  background: var(--dp-panel);
+  color: var(--dp-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.activity-proposal-fields button {
+  justify-self: start;
+  grid-column: 1 / -1;
+}
+.activity-proposal-fields button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.activity-proposal-fields input:focus-visible {
+  outline: 2px solid var(--dp-color-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .activity-proposal-fields { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 850px) {
+  .activity-actions:has(button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
