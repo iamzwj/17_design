@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { installAuth, REGISTRATION_WHITELIST } from './auth.js'
 import { installTextTasks } from './textTasks.js'
-import { startTextModelHealth, TEXT_MODEL_OPTIONS } from './textModelHealth.js'
+import { readTextModelHealth, TEXT_MODEL_OPTIONS } from './textModelHealth.js'
 import { createModelMarket } from './modelMarket.js'
 import { FILM_VIDEO_MODELS, SEEDANCE_MODELS } from '../shared/filmVideoModels.js'
 import { installSkills } from './skills.js'
@@ -1380,15 +1380,6 @@ app.get('/api/batch-spreadsheet', async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
-const textModelHealth = startTextModelHealth({
-  dataDir: waterfallDataDir,
-  complete: (body) => requestUpstream('/v1/chat/completions', body, undefined, body.model === 'gemini-4-carbon' ? 180_000 : 60_000),
-  readText: (reply) => {
-    const content = reply?.choices?.[0]?.message?.content ?? reply?.output_text
-    if (typeof content === 'string') return content
-    return Array.isArray(content) ? content.map((part) => part?.text || '').join('') : ''
-  },
-})
 app.get('/api/text/models', requireAuth, (_req, res) => {
   res.set('Cache-Control', 'no-store').json(textModelHealth())
 })
@@ -2309,6 +2300,7 @@ const modelMarket = createModelMarket({
     if (!succeededUpstreamStatuses.has(upstreamStatus(result)) || !upstreamResultUrl(result)) throw new Error('No completed media output')
   },
 })
+const textModelHealth = readTextModelHealth({ dataDir: waterfallDataDir, readMarket: modelMarket.read })
 app.get('/api/admin/model-market', requireAdmin, (_req, res) => {
   res.set('Cache-Control', 'no-store').json(modelMarket.read())
 })
