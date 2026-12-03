@@ -1,3 +1,4 @@
+import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ComposerSelect from './ComposerSelect.jsx'
 import WorkspaceLoading from './WorkspaceLoading.jsx'
 import {maleUniformAccessory} from './pulinUniformRules.js';
@@ -456,13 +457,13 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     event.target.value = ''
     if (!files.length) return
     if (multiple && state.mode === 'multiple' && files.length > 8) { setError('一次最多上传 8 张人物照片'); return }
-    if (files.some(file => !file.type.startsWith('image/') || file.size > 10 * 1024 * 1024)) { setError('请选择 10MB 以内的图片'); return }
+    if (files.some(file => !isSupportedImageFile(file))) { setError('请选择图片文件'); return }
     try {
-      const urls = await Promise.all(files.map(fileToDataUrl))
+      const urls = await Promise.all(files.map(async file => fileToDataUrl(await compressImageForUpload(file))))
       update(current => multiple ? { ...current, people: urls, ...(current.mode === 'single' || urls.length + (current.selectedWardrobe || []).length > 8 ? { selectedWardrobe: [] } : {}) } : { ...current, portrait: urls[0], wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }, owner)
       setError('')
       onSave({ id: taskId, type: toolType, title, messages: [], activate: true })
-    } catch { setError('图片读取失败，请重试') }
+    } catch (uploadError) { setError(userError(uploadError.message) || '图片读取失败，请重试') }
   }
   function registerDraft() { onSave({ id: taskId, type: toolType, title, messages: [], activate: true }) }
   if (!user) return <section className="pulin-report"><h1>{title}</h1><p>{portraitOnly ? '登录后即可制作工装照。' : '登录后即可生成着装照和战报。'}</p><button onClick={onLogin}>登录</button></section>
@@ -485,7 +486,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         <div className="pr-portrait-info">
           <strong>{view.portrait ? '形象照已上传' : '上传人物形象照'}</strong>
-          <small>建议使用正面、光线均匀的清晰照片，单张不超过 10MB</small>
+          <small>建议使用正面、光线均匀的清晰照片，大图会自动压缩</small>
           <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换形象照' : '选择形象照'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>
         </div>
         <div className="pr-portrait-actions">
