@@ -40,3 +40,11 @@
 .kb-progress-stage { min-width: 0; padding: 12px; border: 1px solid var(--kb-border); border-radius: 8px; background: var(--kb-bg); }.kb-progress-stage b { font-size: var(--dp-typography-small); }.kb-progress-stage span { color: var(--kb-muted); font-size: var(--dp-typography-metadata); white-space: nowrap; }.kb-progress-stage small { display: block; overflow-wrap: anywhere; }.kb-progress-stage.failed { border-color: #c97c8c; }
 .kb-page .kb-overall-percentage { display: block; color: var(--kb-accent); font-size: var(--dp-typography-small); margin-bottom: 4px; }
 @media(max-width:700px) { .kb-progress-stages { grid-template-columns: 1fr; }.kb-overall-progress { padding: 12px; }.kb-progress-stage > header { flex-wrap: wrap; } }
+
+.kb-single-space .kb-layout { grid-template-columns: minmax(0, 1fr); }
+.kb-single-space .kb-heading { margin-bottom: 16px; }
+.kb-single-space .kb-heading h1 { margin: 0; }
+.kb-single-space .kb-actions { flex-wrap: wrap; gap: 8px; }
+.kb-single-space .kb-actions button { white-space: nowrap; }
+.kb-single-space .kb-tabs > button:not(.active):not(:hover) { background: transparent; }
+.kb-single-space .kb-list-heading p { margin: 0; }
