@@ -545,7 +545,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
       </div>
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const femaleSpringExample = exampleVariant === 'pulin-female' && (season.id === 'spring' || season.id === 'spring-half')
-        const exampleVersion = femaleSpringExample ? 5 : season.half ? 4 : showColor ? 2 : 3
+        const exampleVersion = season.half ? 6 : femaleSpringExample ? 5 : showColor ? 2 : 3
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === 3 ? card.url : ''
         const title = (portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
