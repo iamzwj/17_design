@@ -23,6 +23,8 @@ function loadImage(source) {
 export default function PleaseDayAvatarStudio() {
   const canvasRef = useRef(null)
   const uploadRef = useRef(null)
+  const frameUploadRef = useRef(null)
+  const [customFrame, setCustomFrame] = useState(null)
   const dragRef = useRef(null)
   const avatarUrlRef = useRef('')
   const [frameId, setFrameId] = useState('please-day')
@@ -36,11 +38,12 @@ export default function PleaseDayAvatarStudio() {
   useEffect(() => {
     let available = true
     setFrameOverlay(null)
+    if (frameId === 'custom') { setFrameOverlay(customFrame); return }
     loadImage(activeFrame.url).then((image) => {
       if (available) { setFrameOverlay(image); setError('') }
     }).catch((loadError) => available && setError(userError(loadError.message)))
     return () => { available = false }
-  }, [activeFrame.url])
+  }, [activeFrame.url, frameId, customFrame])
 
   useEffect(() => () => {
     if (avatarUrlRef.current) URL.revokeObjectURL(avatarUrlRef.current)
@@ -61,8 +64,13 @@ export default function PleaseDayAvatarStudio() {
       const y = (OUTPUT_SIZE - drawHeight) / 2 + offset.y
       context.drawImage(avatar, x, y, drawWidth, drawHeight)
     }
-    context.drawImage(frameOverlay, 0, 0)
-  }, [avatar, frameOverlay, offset, zoom])
+    if (frameId === 'custom') {
+      const scale = Math.min(OUTPUT_SIZE / frameOverlay.naturalWidth, OUTPUT_SIZE / frameOverlay.naturalHeight)
+      const width = frameOverlay.naturalWidth * scale
+      const height = frameOverlay.naturalHeight * scale
+      context.drawImage(frameOverlay, (OUTPUT_SIZE - width) / 2, (OUTPUT_SIZE - height) / 2, width, height)
+    } else context.drawImage(frameOverlay, 0, 0)
+  }, [avatar, frameOverlay, frameId, offset, zoom])
 
   async function selectAvatar(event) {
     const file = event.target.files?.[0]
@@ -82,6 +90,26 @@ export default function PleaseDayAvatarStudio() {
       setOffset({ x: 0, y: 0 })
       setError('')
     } catch (loadError) { setError(userError(loadError.message)) }
+  }
+
+  async function selectCustomFrame(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.type !== 'image/png' && !/\.png$/i.test(file.name)) {
+      setError('请上传带透明区域的 PNG 头像框')
+      return
+    }
+    const url = URL.createObjectURL(file)
+    try {
+      setCustomFrame(await loadImage(url))
+      setFrameId('custom')
+      setError('')
+    } catch (loadError) {
+      setError(userError(loadError.message))
+    } finally {
+      URL.revokeObjectURL(url)
+    }
   }
 
   function beginDrag(event) {
@@ -117,7 +145,7 @@ export default function PleaseDayAvatarStudio() {
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = activeFrame.downloadName
+      anchor.download = frameId === 'custom' ? '自定义头像.png' : activeFrame.downloadName
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
@@ -127,13 +155,16 @@ export default function PleaseDayAvatarStudio() {
 
   return <section className="workspace please-day-workspace">
     <div className="please-day-page more-tool-page">
-      <ToolPageHeader eyebrow="PLEASE DAY" title="朴里节头像框" description="上传头像，调整位置和大小，即可生成活动头像。"/>
+      <ToolPageHeader eyebrow="AVATAR FRAME" title="头像框制作" description="选择模板或上传透明 PNG 头像框，调整头像后下载。"/>
       <div className="please-day-frame-tabs" role="tablist" aria-label="选择头像框版本">
         {FRAME_OPTIONS.map((frame) => <button key={frame.id} type="button" role="tab" aria-selected={frame.id === frameId} className={frame.id === frameId ? 'active' : ''} onClick={() => setFrameId(frame.id)}>{frame.label}</button>)}
+        {customFrame && <button type="button" role="tab" aria-selected={frameId === 'custom'} className={frameId === 'custom' ? 'active' : ''} onClick={() => setFrameId('custom')}>自定义</button>}
+        <button type="button" onClick={() => frameUploadRef.current?.click()}>{customFrame ? '更换自定义头像框' : '上传自定义头像框'}</button>
+        <input ref={frameUploadRef} type="file" accept="image/png,.png" hidden onChange={selectCustomFrame}/>
       </div>
       <main {...imageDropProps} className="please-day-preview glass-strong">
           <div className={`please-day-canvas-wrap ${avatar ? 'has-avatar' : ''}`}>
-            <canvas ref={canvasRef} aria-label="朴里节头像预览" onPointerDown={beginDrag} onPointerMove={moveAvatar} onPointerUp={stopDrag} onPointerCancel={stopDrag} onWheel={(event) => { if (!avatar) return; event.preventDefault(); adjustZoom(zoom - event.deltaY * .001) }}/>
+            <canvas ref={canvasRef} aria-label="头像预览" onPointerDown={beginDrag} onPointerMove={moveAvatar} onPointerUp={stopDrag} onPointerCancel={stopDrag} onWheel={(event) => { if (!avatar) return; event.preventDefault(); adjustZoom(zoom - event.deltaY * .001) }}/>
             {!avatar && <button className="please-day-empty" type="button" onClick={() => uploadRef.current?.click()}><Icon name="upload" size={20}/><b>上传头像</b></button>}
           </div>
           {avatar && <div className="please-day-editor-bar">
