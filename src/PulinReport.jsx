@@ -80,6 +80,9 @@ async function initialize(taskId) {
   if (loadPromise) await loadPromise
   loadPromise = (async () => {
     state = taskStates.get(id) || { ...initial, ...(await readDraft(id).catch(() => null)) }
+    if (state.uniformBusiness === 'generic' && state.uniformColor === 'white') {
+      state = { ...state, uniformColor: 'black', wardrobeHistory: wardrobePhotos(state), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }
+    }
     taskStates.set(id, state)
     loadedKey = id
     listeners.forEach(fn => fn(state))
@@ -126,16 +129,16 @@ async function finish(id, taskId, owner) {
 }
 const uniformColors = [
   { value: 'black', label: '黑' },
-  { value: 'white', label: '白' },
   { value: 'gray', label: '灰' },
 ]
+const resolveUniformColor = value => uniformColors.find(option => option.value === value) ?? uniformColors[0]
 
 async function generate(season, owner = loadedKey) {
   const draft = taskStates.get(owner) || state
   const reference = draft.portrait
   const generic = draft.uniformBusiness === 'generic'
-  const color = uniformColors.find(option => option.value === (draft.uniformColor || 'black'))?.label
-  if (!reference || (generic && !color) || (!generic && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
+  const { value: colorId, label: color } = resolveUniformColor(draft.uniformColor)
+  if (!reference || (!generic && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
   update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, gender: draft.gender } } }), owner)
   try {
     const images = [await compressReference(reference)]
@@ -145,11 +148,11 @@ async function generate(season, owner = loadedKey) {
       if (!collarResponse.ok) throw new Error('着装参考图加载失败，请重试')
       images.push(await fileToDataUrl(await collarResponse.blob()))
     }
-    const accessory = generic ? `佩戴${color}色领带，与整套职业装保持同一色系，可用同色深浅变化保留层次。服装不带品牌标识或工牌。` : female
+    const accessory = generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，顶部圆形扣饰。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
     const clothes = generic
-      ? `全套${color}色职业装。衬衫、长裤及本季使用的西装外套或商务外套均为${color}色；夏季可用轻薄衬衫，冬季用厚实面料。`
+      ? `${color}色职业装。长裤及本季使用的西装外套或商务外套为${color}色，${colorId === 'black' ? '搭配白色衬衫' : '搭配浅蓝色衬衫'}；夏季可用轻薄衬衫，冬季用厚实面料。`
       : season.clothes
     const framing = season.half
       ? '两寸竖版证件照构图，画面从胸部上沿到头顶以上，领口配饰完整可见，肩膀和面部居中，留少量头顶空间。'
@@ -483,10 +486,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
   const visibleSeasons = view.framing === 'half' ? halfSeasons : seasons
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
+  const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
   const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== 3 || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
   const showColor = portraitOnly && view.uniformBusiness === 'generic'
-  const uniformColor = view.uniformColor || 'black'
-  const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
+  const uniformColor = resolveUniformColor(view.uniformColor).value
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
   const exampleVariant = showColor
     ? `generic-${uniformColor}`
@@ -547,7 +550,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp`} alt={title + '示意图'} />}
+              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${showColor ? '?v=2' : ''}`} alt={title + '示意图'} />}
           </div>
           {!photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
