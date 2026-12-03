@@ -488,6 +488,9 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const uniformColor = view.uniformColor || 'black'
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
+  const exampleVariant = showColor
+    ? `generic-${uniformColor}`
+    : view.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
   const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
   const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter)
@@ -543,8 +546,11 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <h3>{season.name}着装</h3>
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
-            : <span>{card?.status === 'running' ? '正在生成…' : card?.url ? '着装规范已更新，请重新生成' : card?.error ? '生成失败' : '待生成'}</span>}
+            : card?.status === 'running' ? <span>正在生成…</span>
+              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp`} alt={title + '示意图'} />}
           </div>
+          {!photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
+          {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
           {card?.error && <p role="alert">{card.error}</p>}
           <div className="pr-card-actions">
             {photo && <button onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}

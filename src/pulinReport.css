@@ -287,3 +287,11 @@
 }
 
 .pulin-report .pr-portrait-business .composer-select-trigger { height: 42px; min-height: 42px }
+
+.pr-uniform-results .pr-example-label {
+  display: block;
+  margin-top: 8px;
+  color: var(--dp-secondary);
+  text-align: center;
+  font-size: 11px;
+}
