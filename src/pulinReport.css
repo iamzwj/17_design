@@ -181,3 +181,24 @@
 
 /* Solid controls use a consistently dark accent and white text in every theme. */
 .pulin-report .pr-tabs button[aria-selected=true],.pulin-report .pr-mode button[aria-pressed=true],.pulin-report .pr-history-filters button[aria-pressed=true],.pulin-report .pr-portrait-row .pr-generate-all{background:var(--theme-blue);border-color:var(--theme-blue);color:#fff}
+
+.pr-portrait-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pr-portrait-heading h2 { margin: 0 }
+.pulin-report .pr-portrait-heading .pr-history-trigger { position: static }
+.pr-portrait-row { flex-wrap: wrap }
+.pr-portrait-info { flex: 1 1 180px }
+.pr-portrait-actions {
+  flex: 1 1 100%;
+  align-items: flex-end;
+  border-top: 1px solid var(--dp-rule);
+  padding-top: 12px;
+}
+.pr-portrait-field { display: grid; gap: 5px; min-width: 0 }
+.pr-portrait-field > span { color: var(--dp-secondary); font-size: var(--dp-typography-small) }
+.pulin-report .pr-portrait-actions .pr-generate-all { margin-inline-start: auto }

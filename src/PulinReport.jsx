@@ -479,27 +479,26 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传个人形象照，选择业务后生成工装照。' : '生成标准着装照，或直接制作个人及团队战报。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}</header>
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
-    <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button><span className="pr-step-number">着装照</span><h2>生成人物着装照</h2><p>上传清晰的正面形象照，生成三季真人着装。</p>
+    <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}><div className="pr-portrait-heading"><h2>{portraitOnly ? '形象照与工装' : '生成着装照'}</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>
       <div className="pr-portrait-row">
         {view.portrait
           ? <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
           : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         <div className="pr-portrait-info">
-          <strong>{view.portrait ? '形象照已上传' : '上传人物形象照'}</strong>
-          <small>建议使用正面、光线均匀的清晰照片，大图会自动压缩</small>
-          <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换形象照' : '选择形象照'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>
+          <strong>个人形象照</strong>
+          <small>建议使用光线均匀的正面照片</small>
+          <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>
         </div>
         <div className="pr-portrait-actions">
-          {portraitOnly && view.portrait && <ComposerSelect label="业务工装" value="pulin" options={uniformOptions} onChange={() => {}} disabled={anyGenerating} portal/>}
-          {view.portrait && !view.gender && <span className="pr-gender-hint">请选择男款或女款着装</span>}
-          <fieldset className="pr-segments" aria-label="性别" disabled={anyGenerating}>
-            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男</label>
-            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女</label>
-          </fieldset>
-          <fieldset className="pr-segments" aria-label="照片构图">
+          {portraitOnly && view.portrait && <div className="pr-portrait-field"><span>业务工装</span><ComposerSelect label="业务工装" value="pulin" options={uniformOptions} onChange={() => {}} disabled={anyGenerating} portal/></div>}
+          <div className="pr-portrait-field"><span>款式</span><fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating}>
+            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
+            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
+          </fieldset></div>
+          <div className="pr-portrait-field"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
-          </fieldset>
+          </fieldset></div>
           {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={() => { if (!view.portrait) { setError('请先上传人物形象照'); return } if (!view.gender) { setError('请选择男款或女款着装后生成'); return } setError(''); pendingSeasons.forEach(season => void generate(season)) }}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
         </div>
       </div>
