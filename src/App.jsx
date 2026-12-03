@@ -61,6 +61,8 @@ const MODULES = [
   { id: 'more', label: '实用工具', caption: '头像与批量套图', icon: 'blocks' },
 ]
 
+const canViewBrandStandards = user => user?.email?.toLowerCase() === 'zhangwj159@onewo.com'
+
 const KNOWLEDGE_SECTIONS = [
   { id: 'brand-knowledge', label: '品牌规范' },
   { id: 'assets', label: '品牌素材' },
@@ -645,9 +647,9 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             {[['skills', '团队 Skill'], ['discover-skills', '发现 Skill']].map(([id, label]) => <button key={id} type="button" role="menuitem" aria-current={active === id ? 'page' : undefined} className={active === id ? 'active' : ''} onClick={() => { onChange(id); onClose() }}>{label}</button>)}
           </div>}
         </div> : item.id === 'knowledge' ? <div className="more-tool-nav" key={item.id}>
-          <button className={knowledgeActive ? 'active' : ''} aria-expanded={expandedMenu === 'knowledge'} aria-controls="knowledge-submenu" onClick={() => { toggleMenu('knowledge'); onChange('brand-knowledge') }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
+          <button className={knowledgeActive ? 'active' : ''} aria-expanded={expandedMenu === 'knowledge'} aria-controls="knowledge-submenu" onClick={() => { toggleMenu('knowledge'); onChange(canViewBrandStandards(user) ? 'brand-knowledge' : 'assets') }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'knowledge' && <div id="knowledge-submenu" className="module-submenu" role="menu" aria-label="知识库目录">
-            {KNOWLEDGE_SECTIONS.filter(section => user?.identity !== 'pulin' || section.id !== 'marketing-activities').map((section) => <button key={section.id} type="button" role="menuitem" aria-current={active === section.id ? 'page' : undefined} className={active === section.id ? 'active' : ''} onClick={() => { onChange(section.id); onClose() }}>{section.label}</button>)}
+            {KNOWLEDGE_SECTIONS.filter(section => section.id !== 'brand-knowledge' || canViewBrandStandards(user)).filter(section => user?.identity !== 'pulin' || section.id !== 'marketing-activities').map((section) => <button key={section.id} type="button" role="menuitem" aria-current={active === section.id ? 'page' : undefined} className={active === section.id ? 'active' : ''} onClick={() => { onChange(section.id); onClose() }}>{section.label}</button>)}
           </div>}
         </div> : item.id === 'more' ? <div className="more-tool-nav" key={item.id}>
           <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'more'} onClick={() => { if (item.disabled) return; toggleMenu('more'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
@@ -2004,6 +2006,9 @@ export default function App() {
   const [loginPromptModule, setLoginPromptModule] = useState(null)
   const [active, setActive] = useState(() => localPreviewParams.get('module') === 'strategy' ? 'strategy' : localPreviewParams.get('module') === 'film' ? 'film' : directSkills ? directSkills : directKnowledgeSection ? directKnowledgeSection : directContent ? 'content' : directCompliance ? 'compliance' : (directAvatarTool || directPulinReport) ? 'more' : 'image')
   useEffect(() => {
+    if (active === 'brand-knowledge' && authState !== 'checking' && !canViewBrandStandards(user)) setActive('assets')
+  }, [active, authState, user])
+  useEffect(() => {
     const url = new URL(window.location.href)
     if (active !== 'film') url.searchParams.delete('filmProject')
     if (active === 'strategy' || active === 'film' || KNOWLEDGE_SECTIONS.some((item) => item.id === active)) url.searchParams.set('module', active)
@@ -2470,7 +2475,7 @@ export default function App() {
       : active === 'marketing-activities'
         ? <KnowledgeStudio key={`marketing:${user?.id || 'guest'}`} user={user} spaceName="营销知识库" spaceId="marketing-activities" onLogin={() => openLogin('marketing-activities')}/>
       : active === 'brand-knowledge'
-        ? <KnowledgeStudio key={user?.id || 'guest'} user={user} onLogin={() => openLogin('brand-knowledge')}/>
+        ? canViewBrandStandards(user) ? <KnowledgeStudio key={user.id} user={user} onLogin={() => openLogin('brand-knowledge')}/> : <WorkspaceLoading>正在加载知识库…</WorkspaceLoading>
       : active === 'assets'
         ? <MaterialLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('assets')}/>
       : ['brand-manual', 'marketing-strategy'].includes(active)
