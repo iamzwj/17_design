@@ -508,7 +508,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
           </fieldset></div>}
-          <div className="pr-portrait-field"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
+          <div className="pr-portrait-field pr-portrait-framing"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>

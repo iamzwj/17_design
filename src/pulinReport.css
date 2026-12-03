@@ -221,7 +221,7 @@
 
 .pulin-report .pr-portrait-row-compact {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(125px, 155px);
+  grid-template-columns: auto minmax(0, max-content) minmax(125px, 1fr);
   align-items: center;
   gap: 12px;
 }
@@ -240,7 +240,9 @@
   gap: 6px;
 }
 .pr-portrait-row-compact .pr-portrait-field > span { white-space: nowrap }
+.pr-portrait-row-compact .pr-portrait-business { width: min(100%, 155px); justify-self: start }
 .pr-portrait-row-compact .pr-portrait-business > * { width: 100%; min-width: 0 }
+.pr-portrait-row-compact .pr-portrait-framing { order: -1 }
 .pr-portrait-style-hidden { visibility: hidden }
 @media (max-width: 480px) {
   .pulin-report .pr-portrait-row-compact { grid-template-columns: auto minmax(0, 1fr) }
