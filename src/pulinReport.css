@@ -322,3 +322,10 @@
   text-align: center;
   font-size: 11px;
 }
+
+.pr-uniform-workspace .pr-portrait-row-compact .pr-yanxuan-actions {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.pr-uniform-workspace .pr-yanxuan-results {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

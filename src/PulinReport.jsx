@@ -15,7 +15,13 @@ const seasons = [
   { id: 'winter', name: '冬季', clothes: '白色长袖衬衫，深色西装和西裤，黑色皮鞋，外穿深色长款大衣' },
 ]
 const halfSeasons = seasons.map(season => ({ ...season, id: `${season.id}-half`, half: true }))
-const allSeasons = [...seasons, ...halfSeasons]
+const yanxuanBusiness = '研选家POLO衫'
+const yanxuanStyles = [
+  { id: 'yanxuan-short', name: '短袖', clothes: '深海军蓝短袖 POLO 衫、黑色直筒长裤、纯白运动鞋' },
+  { id: 'yanxuan-long', name: '长袖', clothes: '深海军蓝长袖 POLO 衫、黑色直筒长裤、纯白运动鞋' },
+]
+const yanxuanHalfStyles = yanxuanStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
+const allSeasons = [...seasons, ...halfSeasons, ...yanxuanStyles, ...yanxuanHalfStyles]
 const initial = { portrait: '', uniformBusiness: '', uniformColor: '', gender: '', framing: 'full', cards: {}, wardrobeHistory: [], selectedWardrobe: [], mode: 'multiple', people: [], selected: '', title: '业绩战报', subtitle: '', data: '', report: '', region: '', performance: '', team: '', perPerson: '', inventory: '', rentals: '', newHomes: '' }
 function wardrobePhotos(draft) {
   const photos = [...(draft.wardrobeHistory || [])];
@@ -137,18 +143,28 @@ async function generate(season, owner = loadedKey) {
   const draft = taskStates.get(owner) || state
   const reference = draft.portrait
   const generic = draft.uniformBusiness === 'generic'
+  const yanxuan = draft.uniformBusiness === yanxuanBusiness
   const { value: colorId, label: color } = resolveUniformColor(draft.uniformColor)
-  if (!reference || (!generic && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
+  if (!reference || (!generic && !yanxuan && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
   update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, gender: draft.gender } } }), owner)
   try {
     const images = [await compressReference(reference)]
-    const female = !generic && draft.gender === 'female'
+    const female = !generic && !yanxuan && draft.gender === 'female'
+    if (yanxuan) {
+      for (const file of ['yanxuan-polo-reference.png', 'yanxuan-logo.png']) {
+        const response = await fetch(`/uniform-examples/${file}`)
+        if (!response.ok) throw new Error('研选家服装或 Logo 参考图加载失败，请重试')
+        images.push(await fileToDataUrl(await response.blob()))
+      }
+    }
     if (female) {
       const collarResponse = await fetch('/pulin-collar-reference.png')
       if (!collarResponse.ok) throw new Error('着装参考图加载失败，请重试')
       images.push(await fileToDataUrl(await collarResponse.blob()))
     }
-    const accessory = generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
+    const accessory = yanxuan
+      ? '第二张参考图只用于 POLO 衫的颜色、领型、白色纽扣和左胸位置。袖长服从本次款式。佩戴者左胸只使用第三张官方彩色研选家 Logo，严格保留原始图形、排列、比例及色值。禁止重排文字、添加胸牌、领花或领带。'
+      : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，顶部是浅色圆底配深灰色向右飞鸟剪影。严格参照参考图的徽记。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
     const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
@@ -159,7 +175,7 @@ async function generate(season, owner = loadedKey) {
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。${framing}不加文字。`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || yanxuan ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。${framing}${yanxuan ? '除官方胸标外不加任何文字。' : '不加文字。'}`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
@@ -443,7 +459,8 @@ async function renderTeamReport(url, draft, owner) {
 const uniformOptions = [
   { value: 'generic', label: '通用职业装' },
   { value: 'pulin', label: '朴邻职业装' },
-  ...['研选家POLO衫', '万科物业小黄衫', '万物云POLO衫'].map(label => ({ value: label, label, disabled: true, status: '暂未开放' })),
+  { value: yanxuanBusiness, label: yanxuanBusiness },
+  ...['万科物业小黄衫', '万物云POLO衫'].map(label => ({ value: label, label, disabled: true, status: '暂未开放' })),
 ]
 
 export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
@@ -485,7 +502,11 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   if (!user) return <section className="pulin-report"><h1>{title}</h1><p>{portraitOnly ? '登录后即可制作工装照。' : '登录后即可生成着装照和战报。'}</p><button onClick={onLogin}>登录</button></section>
   if (!ready) return <WorkspaceLoading>{portraitOnly ? '正在读取工装照草稿…' : '正在读取战报草稿…'}</WorkspaceLoading>
   const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
-  const visibleSeasons = view.framing === 'half' ? halfSeasons : seasons
+  const showYanxuan = portraitOnly && view.uniformBusiness === yanxuanBusiness
+  const half = view.framing === 'half'
+  const visibleSeasons = showYanxuan
+    ? (half ? yanxuanHalfStyles : yanxuanStyles)
+    : (half ? halfSeasons : seasons)
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
   const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== 3 || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
@@ -533,13 +554,13 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           update(current => ({ ...current, uniformBusiness: value, uniformColor: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
           setError('')
         }} disabled={anyGenerating} portal/></div>}
-        <div className="pr-portrait-actions">
+        <div className={showYanxuan ? "pr-portrait-actions pr-yanxuan-actions" : "pr-portrait-actions"}>
           {showColor ? <div className="pr-portrait-field pr-portrait-style"><fieldset className="pr-segments" aria-label="职业装颜色" disabled={anyGenerating}>
             {uniformColors.map(({ value, label }) => <label key={value}><input type="radio" name="uniform-photo-color" checked={uniformColor === value} onChange={() => {
               update(current => ({ ...current, uniformColor: value, wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
               setError('')
             }}/>{label}</label>)}
-          </fieldset></div> : (portraitOnly || showGender) && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}>{!portraitOnly && <span>款式</span>}<fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
+          </fieldset></div> : !showYanxuan && (portraitOnly || showGender) && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}>{!portraitOnly && <span>款式</span>}<fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
           </fieldset></div>}
@@ -550,16 +571,16 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={generateWardrobe}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
         </div>
       </div>
-      <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+      <div className={`pr-cards pr-uniform-results${showYanxuan ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === 3 ? card.url : ''
-        const title = (portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
+        const title = (showYanxuan ? '研选家' : portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
         return <article key={season.id}>
           <h3>{season.name}着装</h3>
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
+              : showExample && <img src={showYanxuan ? `/uniform-examples/${season.id}.webp` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
