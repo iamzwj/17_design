@@ -195,8 +195,8 @@ jobs:
             sudo ss -lntp '( sport = :443 )'
             echo '--- local TLS health check ---'
             curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
-              --resolve app.17design.fun:443:127.0.0.1 \
-              https://app.17design.fun/api/health >/dev/null
+              --resolve 17design.fun:443:127.0.0.1 \
+              https://17design.fun/api/health >/dev/null
             echo '--- enabled virtual host ---'
             sudo sed -n '/server_name app\\.17design\\.fun/,/}/p' "$nginx_site"
             echo '--- active TLS rules ---'
@@ -206,7 +206,7 @@ jobs:
       - name: Verify public HTTPS endpoint
         run: |
           for attempt in 1 2 3 4 5; do
-            if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 https://app.17design.fun/api/health >/dev/null; then
+            if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 https://17design.fun/api/health >/dev/null; then
               exit 0
             fi
             sleep 3
