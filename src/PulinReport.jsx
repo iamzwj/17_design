@@ -127,24 +127,28 @@ async function finish(id, taskId, owner) {
 async function generate(season, owner = loadedKey) {
   const draft = taskStates.get(owner) || state
   const reference = draft.portrait
-  if (!reference || !['female', 'male'].includes(draft.gender) || draft.cards[season.id]?.status === 'running') return
+  const generic = draft.uniformBusiness === 'generic'
+  if (!reference || (!generic && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
   update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, gender: draft.gender } } }), owner)
   try {
     const images = [await compressReference(reference)]
-    const female = draft.gender === 'female'
+    const female = !generic && draft.gender === 'female'
     if (female) {
       const collarResponse = await fetch('/pulin-collar-reference.png')
       if (!collarResponse.ok) throw new Error('着装参考图加载失败，请重试')
       images.push(await fileToDataUrl(await collarResponse.blob()))
     }
-    const accessory = female
+    const accessory = generic ? '服装不带品牌标识、工牌或专属配饰。' : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，顶部圆形扣饰。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
+    const clothes = generic
+      ? season.name === '夏季' ? '素色商务衬衫和深色西装裤' : season.name === '冬季' ? '深色简洁商务外套、素色衬衫和西装裤' : '中性色西装、素色衬衫和西装裤'
+      : season.clothes
     const framing = season.half
       ? '两寸竖版证件照构图，画面从胸部上沿到头顶以上，领口配饰完整可见，肩膀和面部居中，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${season.clothes}。${accessory}正面站立，自然姿态，浅灰背景。${framing}不加文字。`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}正面站立，自然姿态，浅灰背景。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
@@ -427,6 +431,7 @@ async function renderTeamReport(url, draft, owner) {
 }
 const uniformOptions = [
   { value: 'pulin', label: '朴邻职业装' },
+  { value: 'generic', label: '通用职业装' },
   ...['研选家POLO衫', '万科物业小黄衫', '万物云POLO衫'].map(label => ({ value: label, label, disabled: true, status: '暂未开放' })),
 ]
 
@@ -471,7 +476,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
   const visibleSeasons = view.framing === 'half' ? halfSeasons : seasons
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
-  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== 3 || (view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
+  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== 3 || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
   const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
@@ -498,8 +503,8 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           {(view.portrait || !portraitOnly) && <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         </div>
         {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
-          if (value !== 'pulin') return
-          update({ uniformBusiness: value })
+          if (value === view.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
+          update(current => ({ ...current, uniformBusiness: value, wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
           setError('')
           registerDraft()
         }} disabled={anyGenerating} portal/></div>}
@@ -518,7 +523,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === 3 ? card.url : ''
-        const title = '朴邻' + season.name + (season.half ? '半身' : '全身') + '着装'
+        const title = (portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
         return <article key={season.id}>
           <h3>{season.name}着装</h3>
           <div className="pr-image">{photo
