@@ -155,7 +155,7 @@ async function generate(season, owner = loadedKey) {
       ? `${color}色职业装。长裤及本季使用的西装外套或商务外套为${color}色，${colorId === 'black' ? '搭配白色衬衫' : '搭配浅蓝色衬衫'}；夏季可用轻薄衬衫，冬季用厚实面料。`
       : season.clothes
     const framing = season.half
-      ? '两寸竖版证件照构图，画面从胸部上沿到头顶以上，领口配饰完整可见，肩膀和面部居中，留少量头顶空间。'
+      ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
       prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}正面站立，自然姿态，浅灰背景。${framing}不加文字。`,
@@ -494,6 +494,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const exampleVariant = showColor
     ? `generic-${uniformColor}`
     : view.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
+  const showExample = !portraitOnly || (hasBusiness && (!showGender || Boolean(view.gender)))
   const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
   const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter)
@@ -550,9 +551,9 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${showColor ? '?v=2' : '?v=3'}`} alt={title + '示意图'} />}
+              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${season.half ? '?v=4' : showColor ? '?v=2' : '?v=3'}`} alt={title + '示意图'} />}
           </div>
-          {!photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
+          {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
           {card?.error && <p role="alert">{card.error}</p>}
           <div className="pr-card-actions">
