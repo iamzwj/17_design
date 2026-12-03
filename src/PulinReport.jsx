@@ -544,7 +544,6 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         </div>
       </div>
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
-        const exampleVersion = showColor ? (season.half ? 6 : 2) : 7
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === 3 ? card.url : ''
         const title = (portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
@@ -553,7 +552,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVersion}`} alt={title + '示意图'} />}
+              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
