@@ -550,7 +550,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${showColor ? '?v=2' : ''}`} alt={title + '示意图'} />}
+              : <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${showColor ? '?v=2' : '?v=3'}`} alt={title + '示意图'} />}
           </div>
           {!photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
