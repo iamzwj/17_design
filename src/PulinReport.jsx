@@ -495,8 +495,8 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <small>建议使用光线均匀的正面照片</small>
           <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>
         </div>
+        {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><span>业务工装</span><ComposerSelect label="业务工装" value="pulin" options={uniformOptions} onChange={() => {}} disabled={anyGenerating} portal/></div>}
         <div className="pr-portrait-actions">
-          {portraitOnly && view.portrait && <div className="pr-portrait-field"><span>业务工装</span><ComposerSelect label="业务工装" value="pulin" options={uniformOptions} onChange={() => {}} disabled={anyGenerating} portal/></div>}
           <div className="pr-portrait-field"><span>款式</span><fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating}>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
