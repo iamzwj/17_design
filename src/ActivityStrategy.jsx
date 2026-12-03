@@ -17,7 +17,7 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
   const proposalReady = fields.every(([key]) => value[key]?.trim())
   function prepareProposal() {
     const brief = fields.map(([key, label]) => `${label}：${value[key].trim()}`).join('\n')
-    onPrompt(`请生成品牌社区营销提案及完整 HTML 演示稿。\n${brief}`)
+    onPrompt(`请生成品牌社区营销提案及完整 HTML 演示稿。\n${brief}`, true)
   }
   const identity = brandScope || value.identity
   const [colorReady, setColorReady] = useState(null)

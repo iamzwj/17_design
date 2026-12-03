@@ -4,8 +4,9 @@ export const ACTIVITY_FORMAT_PROMPTS = Object.freeze({
   content: '帮我制作一套小红书图文，包含标题、正文和逐页配图脚本。',
   slides: '将活动方案制作成 HTML 演示稿，先给出清晰大纲，再生成完整演示页面。',
 })
-export function activityFormatDraft(current, next) {
+export function activityFormatDraft(current, next, append = false) {
   // A format change must never overwrite a user-authored brief.
   const text = String(current || '')
-  return !text.trim() || Object.values(ACTIVITY_FORMAT_PROMPTS).includes(text) ? next : text
+  if (!text.trim() || Object.values(ACTIVITY_FORMAT_PROMPTS).includes(text)) return next
+  return append && !text.includes(next) ? `${text.trimEnd()}\n\n${next}` : text
 }
