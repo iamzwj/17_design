@@ -7,18 +7,6 @@ import './activityStrategy.css'
 export const DEFAULT_ACTIVITY = { enabled: true, identity: '', scope: '', campaign: '', format: 'strategy', dates: '', audience: '', budget: '', goal: '' }
 export default function ActivityStrategy({ value, onChange, onPrompt, brandScope, compact = false }) {
   const change = patch => onChange({ ...value, ...patch })
-  const proposal = value.format === 'community-proposal'
-  const fields = [
-    ['proposalBrand', '品牌名', '如伊利'],
-    ['proposalProducts', '产品线', '如金典、安慕希'],
-    ['proposalPartner', '渠道合作方', '如万科物业'],
-    ['proposalPeriod', '方案周期', '如2027年全年，或半年版和全年版'],
-  ]
-  const proposalReady = fields.every(([key]) => value[key]?.trim())
-  function prepareProposal() {
-    const brief = fields.map(([key, label]) => `${label}：${value[key].trim()}`).join('\n')
-    onPrompt(`请生成品牌社区营销提案及完整 HTML 演示稿。\n${brief}`, true)
-  }
   const identity = brandScope || value.identity
   const [colorReady, setColorReady] = useState(null)
   useEffect(() => {
@@ -39,14 +27,7 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
     <div className="activity-context-row">{brandScope ? <span className="model-chip">业务身份 · {brandScope}</span> : <ComposerSelect label="业务身份" value={value.identity} placeholder="身份 · 自动识别" options={['', '研选家', '朴邻', '住这儿', '万科物业'].map(x => ({ value: x, label: x || '根据需求识别身份' }))} onChange={identity => change({ identity })}/>}<label className="activity-scope"><Icon name="person" size={14}/><input aria-label="属地与执行范围" value={value.scope} maxLength={100} placeholder="属地与范围，如武汉幸福社" onChange={e => change({ scope: e.target.value })}/></label>{value.campaign && <button className="activity-selected" type="button" onClick={() => change({ campaign: '' })}>{value.campaign}<Icon name="x" size={12}/></button>}</div>
     <details className="activity-brief"><summary>活动要求<span>时间、人群、预算与目标 · 选填</span></summary><div className="activity-brief-fields">{[['dates', '活动时间', '如12月20日，14:00—17:00'], ['audience', '目标人群', '如本社区亲子家庭，约50组'], ['budget', '预算上限', '如总预算5000元，含物料'], ['goal', '活动目标', '如到场人数、有效咨询或预约']].map(([field, label, placeholder]) => <label key={field}><span>{label}</span><input value={value[field] || ''} maxLength={200} placeholder={placeholder} onChange={event => change({ [field]: event.target.value })}/></label>)}</div></details>
     {value.format === 'image' && colorReady === false && <p className="activity-color-warning" role="status">该品牌尚未发布标准色，生成图片前请<a href="?module=brand-knowledge">前往品牌知识库</a>发布品牌手册。</p>}
-    {<div className="activity-actions">{[['strategy', '活动方案', 'spark', brandScope ? `结合${brandScope}资料，制定一份可执行的活动方案。` : '根据营销活动资料，帮我制定一份可执行的活动方案。'], ['image', '生成图片', 'image', '根据当前活动方向和身份，生成一张有清晰主题的营销海报。'], ['content', '图文内容', 'book', '帮我制作一套小红书图文，包含标题、正文和逐页配图脚本。'], ['slides', '演示稿', 'blocks', '将活动方案制作成 HTML 演示稿，先给出清晰大纲，再生成完整演示页面。'], ['community-proposal', '品牌社区营销提案', 'blocks', '']].map(([format, title, icon, prompt]) => <button type="button" key={format} onClick={() => { change({ format }); if (prompt) onPrompt(prompt) }} aria-pressed={value.format === format}><Icon name={icon} size={18}/><span>{title}</span><Icon name="chevron" size={12}/></button>)}</div>}
-    {proposal && <div className="activity-proposal-fields">
-      {fields.map(([key, label, placeholder]) => <label key={key}>
-        <span>{label}</span>
-        <input value={value[key] || ''} placeholder={placeholder} maxLength={200} onChange={event => change({ [key]: event.target.value })}/>
-      </label>)}
-      <button type="button" disabled={!proposalReady} onClick={prepareProposal}>填入提案需求</button>
-    </div>}
+    {<div className="activity-actions">{[['strategy', '活动方案', 'spark', brandScope ? `结合${brandScope}资料，制定一份可执行的活动方案。` : '根据营销活动资料，帮我制定一份可执行的活动方案。'], ['image', '生成图片', 'image', '根据当前活动方向和身份，生成一张有清晰主题的营销海报。'], ['content', '图文内容', 'book', '帮我制作一套小红书图文，包含标题、正文和逐页配图脚本。'], ['slides', '演示稿', 'blocks', '将活动方案制作成 HTML 演示稿，先给出清晰大纲，再生成完整演示页面。']].map(([format, title, icon, prompt]) => <button type="button" key={format} onClick={() => { change({ format }); if (prompt) onPrompt(prompt) }} aria-pressed={(value.format === 'community-proposal' ? 'strategy' : value.format) === format}><Icon name={icon} size={18}/><span>{title}</span><Icon name="chevron" size={12}/></button>)}</div>}
   </div>
 }
 export function ActivityKnowledgePicker({ value, onChange, brandScope }) {
