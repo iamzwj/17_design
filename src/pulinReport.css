@@ -220,23 +220,32 @@
 .pr-portrait-remove:focus-visible { outline: 2px solid var(--dp-color-accent); outline-offset: 2px }
 
 .pulin-report .pr-portrait-row-compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(125px, 155px);
   align-items: center;
   gap: 12px;
 }
-.pr-portrait-row-compact .pr-portrait-info { flex: 1 1 145px }
 .pr-portrait-row-compact .pr-portrait-actions {
-  flex: 1 1 auto;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
   align-items: center;
+  gap: 10px;
   border-top: 0;
   padding-top: 0;
 }
 .pr-portrait-row-compact .pr-portrait-field {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
 }
 .pr-portrait-row-compact .pr-portrait-field > span { white-space: nowrap }
-@media (max-width: 600px) {
-  .pr-portrait-row-compact .pr-portrait-actions { flex-basis: 100% }
+.pr-portrait-row-compact .pr-portrait-business > * { width: 100%; min-width: 0 }
+.pr-portrait-style-hidden { visibility: hidden }
+@media (max-width: 480px) {
+  .pulin-report .pr-portrait-row-compact { grid-template-columns: auto minmax(0, 1fr) }
+  .pr-portrait-row-compact .pr-portrait-business { grid-column: 1 / -1; max-width: 155px }
+  .pr-portrait-row-compact .pr-portrait-actions { grid-template-columns: 1fr 1fr }
+  .pr-portrait-row-compact .pr-portrait-actions .pr-portrait-field { flex-wrap: wrap }
+  .pr-portrait-row-compact .pr-generate-all { grid-column: 1 / -1 }
 }

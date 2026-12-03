@@ -495,16 +495,16 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         <div className="pr-portrait-info">
           <strong>个人形象照</strong>
           <small>建议使用光线均匀的正面照片</small>
-          <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>
+          {(view.portrait || !portraitOnly) && <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         </div>
-        {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><span>业务工装（必选）</span><ComposerSelect label="业务工装（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
+        {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
           if (value !== 'pulin') return
           update({ uniformBusiness: value })
           setError('')
           registerDraft()
         }} disabled={anyGenerating} portal/></div>}
         <div className="pr-portrait-actions">
-          {showGender && <div className="pr-portrait-field"><span>款式</span><fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating}>
+          {(portraitOnly || showGender) && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}><span>款式</span><fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current=>({...current,gender:'male'})) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current=>({...current,gender:'female'})) }}/>女款</label>
           </fieldset></div>}
@@ -512,7 +512,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>
-          {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={() => { if (!hasBusiness) { setError('请选择业务工装后生成'); return } if (!view.portrait) { setError('请先上传人物形象照'); return } if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return } setError(''); pendingSeasons.forEach(season => void generate(season)) }}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
+          {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating} onClick={() => { if (!hasBusiness) { setError('请选择业务后生成'); return } if (!view.portrait) { setError('请先上传人物形象照'); return } if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return } setError(''); pendingSeasons.forEach(season => void generate(season)) }}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
         </div>
       </div>
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
