@@ -496,9 +496,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
     <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}>{!portraitOnly && <div className="pr-portrait-heading"><h2>生成着装照</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
-      <div className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
+      <div {...(portraitOnly ? imageDropProps : {})} className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
         {view.portrait
           ? <div className="pr-portrait-reference">
+            {portraitOnly && <input type="file" accept="image/*" hidden disabled={anyGenerating} onChange={e => upload(e, false)}/>}
             <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
             <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" disabled={anyGenerating} onClick={() => {
               update(current => ({ ...current, portrait: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: '', cards: {}, selected: '' }))
@@ -506,11 +507,11 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             }}>×</button>
           </div>
           : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
-        <div className="pr-portrait-info">
+        {!portraitOnly && <div className="pr-portrait-info">
           <strong>个人形象照</strong>
           {!portraitOnly && <small>建议使用光线均匀的正面照片</small>}
           {(view.portrait || !portraitOnly) && <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
-        </div>
+        </div>}
         {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
           if (value === view.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
           update(current => ({ ...current, uniformBusiness: value, uniformColor: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
