@@ -17,8 +17,8 @@ const seasons = [
 const halfSeasons = seasons.map(season => ({ ...season, id: `${season.id}-half`, half: true }))
 const yanxuanBusiness = '研选家POLO衫'
 const yanxuanStyles = [
-  { id: 'yanxuan-short', name: '短袖', clothes: '深海军蓝短袖 POLO 衫、黑色直筒长裤、纯白运动鞋' },
-  { id: 'yanxuan-long', name: '长袖', clothes: '深海军蓝长袖 POLO 衫、黑色直筒长裤、纯白运动鞋' },
+  { id: 'yanxuan-short', name: '短袖', clothes: '深海军蓝短袖 POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋' },
+  { id: 'yanxuan-long', name: '长袖', clothes: '深海军蓝长袖 POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋' },
 ]
 const yanxuanHalfStyles = yanxuanStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
 const allSeasons = [...seasons, ...halfSeasons, ...yanxuanStyles, ...yanxuanHalfStyles]
@@ -580,7 +580,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={showYanxuan ? `/uniform-examples/${season.id}.webp` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
+              : showExample && <img src={showYanxuan ? `/uniform-examples/${season.id}.webp?v=untucked` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
