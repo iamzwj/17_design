@@ -252,3 +252,31 @@
   .pr-portrait-row-compact .pr-generate-all { grid-column: 1 / -1 }
 }
 .pr-portrait-history-row { justify-content: flex-end; margin-bottom: 10px }
+
+.pr-uniform-workspace > .pr-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pr-uniform-workspace > .pr-intro > p { margin: 0 }
+.pulin-report.pr-uniform-workspace .pr-intro .pr-history-trigger {
+  position: static;
+  min-height: 36px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.pulin-report.pr-uniform-workspace .pr-scroll-content > .pr-section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pulin-report.pr-uniform-workspace .pr-portrait-row { margin: 0 }
+.pulin-report.pr-uniform-workspace .pr-uniform-results { margin-top: 14px }
+.pr-uniform-workspace .pr-portrait-actions .pr-generate-all {
+  min-height: 38px;
+  padding: 6px 14px;
+}

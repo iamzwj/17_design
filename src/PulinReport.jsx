@@ -477,11 +477,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
   const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter)
-  return <section className="pulin-report">
-    <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传个人形象照，选择业务后生成工装照。' : '生成标准着装照，或直接制作个人及团队战报。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}</header>
+  return <section className={portraitOnly ? "pulin-report pr-uniform-workspace" : "pulin-report"}>
+    <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传正面形象照，选择业务后生成。' : '生成标准着装照，或直接制作个人及团队战报。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}{portraitOnly && <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>}</header>
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
-    {portraitOnly && <div className="pr-portrait-heading pr-portrait-history-row"><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
     <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}>{!portraitOnly && <div className="pr-portrait-heading"><h2>生成着装照</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
       <div className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
         {view.portrait
@@ -495,7 +494,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         <div className="pr-portrait-info">
           <strong>个人形象照</strong>
-          <small>建议使用光线均匀的正面照片</small>
+          {!portraitOnly && <small>建议使用光线均匀的正面照片</small>}
           {(view.portrait || !portraitOnly) && <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
         </div>
         {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
