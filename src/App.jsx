@@ -1,3 +1,4 @@
+import { installRecommendedSkill, marketSkillQuery, recommendMarketSkill } from './chatSkillMarket.js'
 import { automaticChatSkill } from './automaticChatSkill.js'
 import { MAX_CHAT_HTML_CHARACTERS } from '../shared/chatTextLimits.js'
 import { chatImagePrompt, isChatImageRequest } from './chatImageIntent.js'
@@ -1663,6 +1664,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     if (conversation.status === 'running' && activeRequestsRef.current.size === 0 && conversation.textTasks?.length) {
       updateMessages(validTextMessages(conversation.messages))
       for (const task of conversation.textTasks) {
+        if (task.marketSkill) {
+          updateMessages([...messagesRef.current, { role: 'error', content: 'Skill 操作已中断，请重试', failedAt: new Date().toISOString() }])
+          continue
+        }
         startTask(task.id, task.startedAt, { activityContext: task.activityContext, imageTaskId: task.imageTaskId, layoutSkillId: task.layoutSkillId })
         void (task.imageTaskId ? imageReply(task.imageTaskId) : waitForTextTask(type === 'compliance' ? 'compliance' : 'text', task.id)).then(async (result) => {
           if (!messagesRef.current.some((message) => message.taskId === task.id)) {
@@ -1680,6 +1685,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           saveTaskState(messagesRef.current, { unreadComplete: true })
         })
       }
+      if (conversation.textTasks.some(task => task.marketSkill)) saveTaskState(messagesRef.current)
       return
     }
     if (conversation.status === 'running' && activeRequestsRef.current.size === 0 && !conversation.textTasks?.length) {
@@ -1791,17 +1797,53 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     await appendComplianceFiles(droppedFiles(event.dataTransfer))
   }
 
+  async function runMarketSkillAction(content, query, candidate) {
+    if ([...activeRequestsRef.current.values()].some(task => task.marketSkill)) return
+    const token = getAuthToken()
+    const requestId = crypto.randomUUID()
+    startTask(requestId, new Date().toISOString(), { marketSkill: true })
+    const nextMessages = [...messagesRef.current, { role: 'user', content }]
+    updateMessages(nextMessages)
+    setInput('')
+    setAttachmentError('')
+    saveTaskState(nextMessages, { activate: true })
+    try {
+      const result = candidate ? await installRecommendedSkill(candidate, token) : await recommendMarketSkill(query, token)
+      if (token !== getAuthToken()) return
+      if (candidate) chatSkill.select(result.id)
+      updateMessages([...messagesRef.current, {
+        role: 'assistant',
+        content: candidate ? `已启用 ${skillDisplayName(result.title)}` : result ? '推荐 Skill' : '没找到可用的 Skill，换个关键词试试。',
+        ...(!candidate && result ? { marketSkillCandidate: result } : {}),
+      }])
+    } catch (error) {
+      if (token === getAuthToken()) updateMessages([...messagesRef.current, { role: 'error', content: userError(error.message), failedAt: new Date().toISOString() }])
+    } finally {
+      finishTask(requestId)
+      if (token === getAuthToken()) {
+        scrollToLatestResult()
+        saveTaskState(messagesRef.current)
+      }
+    }
+  }
+
   async function submit(customInput) {
     if (type === 'compliance' && !COMPLIANCE_BRANDS.some((item) => item.value === brand)) {
       setAttachmentError('请先选择品牌，再发送审核')
       return
     }
-    if (type === 'chat' && chatSkill.id && !chatSkill.selected) { setAttachmentError('所选 Skill 不可用，请重新选择或重新下载'); return }
     const submittedAttachments = attachments
     const submittedInput = customInput || input
     const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : '请审核我上传的文件。') : '')
     const needsImageUpload = submittedAttachments.some((file) => file.kind === 'image' && file.src?.startsWith('data:image/'))
     if (!content || (needsImageUpload && uploadingImageAttachmentsRef.current)) return
+    if (type === 'chat') {
+      const query = marketSkillQuery(content)
+      const candidate = /^(?:就)?(?:用|使用|选)(?:这个|它)(?:吧)?[。！!\s]*$/u.test(content)
+        ? messagesRef.current.findLast(message => message.role === 'assistant')?.marketSkillCandidate : null
+      if (query || candidate) return runMarketSkillAction(content, query, candidate)
+    }
+    if (type === 'chat' && chatSkill.id && !chatSkill.selected) { setAttachmentError('所选 Skill 不可用，请重新选择或重新下载'); return }
     const generateImage = type === 'chat' && isChatImageRequest(content, submittedAttachments.filter(file => file.kind === 'image').length)
     if (!generateImage && usesTextModel && !textModel) return
     const imagePrompt = generateImage ? [
@@ -1956,6 +1998,16 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           {imageRecords && <ActivityImageResults records={imageRecords} onRetry={activityImages.retry}/>}
         </Fragment>
         if (message.role === 'error') return <div ref={messageRef} className="error-message" key={index}><span><b>请求失败{message.elapsedMs != null ? ` · 耗时 ${formatElapsed(message.elapsedMs)}` : ''}</b>{message.content}</span></div>
+        if (message.marketSkillCandidate) {
+          const candidate = message.marketSkillCandidate
+          return <div ref={messageRef} className="assistant-turn text-answer" key={index}>
+            <div className="ppt-result-actions">
+              <strong>{skillDisplayName(candidate.title)}</strong>
+              <span>{candidate.source}</span>
+              <button type="button" className="ppt-download-button" onClick={() => void runMarketSkillAction('用这个', '', candidate)}>用这个</button>
+            </div>
+          </div>
+        }
         if (message.urls?.length) return <div ref={messageRef} className="text-answer chat-image-answer" key={message.taskId || index}>
           <ImageMessage message={message} onPreview={setPreviewImage}/>
           {message.content && message.content !== '如果需要更专业的生图体验请用左侧功能区的【图片创作】功能' && <AnswerText content={message.content}/>}
@@ -1991,7 +2043,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           <input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.xml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/*" onChange={addComplianceFiles}/>
           <ComposerSelect className="compliance-brand-select" label="选择审核品牌" placeholder="请选择审核品牌或项目" value={brand} options={COMPLIANCE_BRANDS} onChange={(value) => { setBrand(value); setAttachmentError('') }}/>
         </div> : <div className="text-tools">{type === 'chat' && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? 'Gemini 3.7 Flash' : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}</div>}
-        <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
+        <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && (marketSkillQuery(input) || /^(?:就)?(?:用|使用|选)(?:这个|它)/u.test(input.trim()) || isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length)))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
       </div></div>{attachmentError && <small className="composer-note error">{attachmentError}</small>}</div>
     {previewImage && <ImagePreview url={previewImage.url || previewImage} urls={previewImage.urls} prompt={previewImage.prompt} onClose={() => setPreviewImage(null)}/>}
   </section>
