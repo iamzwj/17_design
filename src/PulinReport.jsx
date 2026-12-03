@@ -151,9 +151,10 @@ async function generate(season, owner = loadedKey) {
     const accessory = generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，顶部圆形扣饰。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
+    const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
     const clothes = generic
       ? `${color}色职业装。长裤及本季使用的西装外套或商务外套为${color}色，${colorId === 'black' ? '搭配白色衬衫' : '搭配浅蓝色衬衫'}；夏季可用轻薄衬衫，冬季用厚实面料。`
-      : season.clothes
+      : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
     const framing = season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
@@ -543,6 +544,8 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         </div>
       </div>
       <div className={`pr-cards pr-uniform-results${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+        const femaleSpringExample = exampleVariant === 'pulin-female' && (season.id === 'spring' || season.id === 'spring-half')
+        const exampleVersion = femaleSpringExample ? 5 : season.half ? 4 : showColor ? 2 : 3
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === 3 ? card.url : ''
         const title = (portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
@@ -551,7 +554,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp${season.half ? '?v=4' : showColor ? '?v=2' : '?v=3'}`} alt={title + '示意图'} />}
+              : showExample && <img src={`/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVersion}`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
