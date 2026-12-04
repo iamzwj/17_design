@@ -273,7 +273,7 @@ async function cropPortraitPhoto(url, half, poloLogo) {
           { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.63 : 0.25, width: half ? 0.12 : 0.075 },
         ]
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
-    const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}`)))
+    const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=2' : ''}`)))
     context.imageSmoothingQuality = 'high'
     badges.forEach((badge, i) => {
       const logo = logos[i]
@@ -633,7 +633,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=untucked` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
+              : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-2' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
