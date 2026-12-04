@@ -2288,7 +2288,7 @@ export default function App() {
         const item = current.find(record => record.id === id && ['pulin-report', 'uniform-photo'].includes(record.type))
         if (!item || (item.status || 'idle') === status) return current
         return current.map(record => record.id === id ? { ...record, status, ...(status === 'running' ? { updatedAt: new Date().toISOString() } : {}) } : record)
-      })
+      }, true)
     }
     window.addEventListener('pulin-report-status', statusChanged)
     let active = true

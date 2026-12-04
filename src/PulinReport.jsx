@@ -95,7 +95,8 @@ async function initialize(taskId) {
   if (loadedKey === id) return
   if (loadPromise) await loadPromise
   loadPromise = (async () => {
-    state = taskStates.get(id) || { ...initial, ...(await readDraft(id).catch(() => null)) }
+    const draft = taskStates.get(id) || await readDraft(id).catch(() => null)
+    state = draft && draft !== initial ? { ...initial, ...draft } : initial
     if (state.uniformBusiness === 'generic' && state.uniformColor === 'white') {
       state = { ...state, uniformColor: 'black', wardrobeHistory: wardrobePhotos(state), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }
     }
@@ -504,7 +505,18 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     listeners.add(setView)
     let mounted = true
     setReady(false)
-    if (user) { setView(loadedKey === key(taskId) ? state : initial); void initialize(taskId).then(() => { if (mounted) { setView(state); setReady(true) } }) }
+    if (user) {
+      const owner = key(taskId)
+      setView(loadedKey === owner ? state : initial)
+      void initialize(taskId).then(() => {
+        if (!mounted || loadedKey !== owner) return
+        setView(state)
+        setReady(true)
+        if (state !== initial && state.reportStatus !== 'running' && !Object.values(state.cards).some(card => card.status === 'running')) {
+          window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: 'idle' } }))
+        }
+      })
+    }
     return () => { mounted = false; listeners.delete(setView) }
   }, [user, taskId])
   async function upload(event, multiple) {
