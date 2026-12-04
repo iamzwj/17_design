@@ -1545,6 +1545,9 @@ const isChatHtmlFile = (file) => /\.html?$/i.test(file.name) || file.type === 't
 function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   const brandScope = scopedBrand(user)
   const chatSkill = useGenerationSkill('chat')
+  const [activitySkillId, setActivitySkillId] = useState('')
+  const activitySkills = chatSkill.skills.filter(skill => skill.targets?.includes('chat') && skill.id !== 'image-to-editable-ppt')
+  const activitySkill = { ...chatSkill, id: activitySkillId, skills: activitySkills, selected: activitySkills.find(skill => skill.id === activitySkillId), select: setActivitySkillId }
   const [chatKnowledge, setChatKnowledge] = useState({})
   const copy = MODULE_COPY[type]
   const conversationId = useRef(conversation?.id || crypto.randomUUID())
@@ -1852,9 +1855,11 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const previousReply = messagesRef.current.at(-1)
     const confirmingPlan = /^(?:确认(?:规划|方案|生成)?|按(?:此|这个|以上)(?:规划|方案)?(?:生成|制作)?|开始生成)[。！!\s]*$/.test(content)
     const pendingSkillId = confirmingPlan && previousReply?.content?.startsWith('[HTML演示稿规划]') ? previousReply.layoutSkillId : null
-    const selectedChatSkill = type === 'chat' && (chatSkill.selected
-      || (pendingSkillId ? chatSkill.skills.find(skill => skill.id === pendingSkillId) : automaticChatSkill(chatSkill.skills, content, generateImage ? 'image' : 'chat')))
-    if (pendingSkillId && type === 'chat' && !selectedChatSkill) {
+    const selectedChatSkill = type === 'strategy'
+      ? (pendingSkillId ? activitySkills.find(skill => skill.id === pendingSkillId) : activitySkill.selected)
+      : type === 'chat' && (chatSkill.selected
+        || (pendingSkillId ? chatSkill.skills.find(skill => skill.id === pendingSkillId) : automaticChatSkill(chatSkill.skills, content, generateImage ? 'image' : 'chat')))
+    if (pendingSkillId && ['chat', 'strategy'].includes(type) && !selectedChatSkill) {
       setAttachmentError('原规划所用 Skill 暂不可用，请重新选择 Skill 后确认')
       return
     }
@@ -2041,7 +2046,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           <button className="tool-button reference-add" type="button" title="上传文件" aria-label="上传文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 4}><Icon name="plus" size={18}/></button>
           <input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.xml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/*" onChange={addComplianceFiles}/>
           <ComposerSelect className="compliance-brand-select" label="选择审核品牌" placeholder="请选择审核品牌或项目" value={brand} options={COMPLIANCE_BRANDS} onChange={(value) => { setBrand(value); setAttachmentError('') }}/>
-        </div> : <div className="text-tools">{type === 'chat' && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? 'Gemini 3.7 Flash' : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}</div>}
+        </div> : <div className="text-tools">{type === 'chat' && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? 'Gemini 3.7 Flash' : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}{type === 'strategy' && <GenerationSkillPicker target="chat" label="活动策划 Skill" state={activitySkill}/>}</div>}
         <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && (marketSkillQuery(input) || /^(?:就)?(?:用|使用|选)(?:这个|它)/u.test(input.trim()) || isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length)))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
       </div></div>{attachmentError && <small className="composer-note error">{attachmentError}</small>}</div>
     {previewImage && <ImagePreview url={previewImage.url || previewImage} urls={previewImage.urls} prompt={previewImage.prompt} onClose={() => setPreviewImage(null)}/>}
