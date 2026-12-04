@@ -2280,7 +2280,7 @@ app.delete('/api/waterfall/tasks/:id', requireAuth, async (req, res) => {
 const modelMarket = createModelMarket({
   dataDir: waterfallDataDir,
   models: [
-    ...[...imageModels].filter((model) => !VIBBIT_IMAGE_MODELS.has(model)).map((model) => ({ provider: 'GRSAI', category: 'image', model })),
+    ...[...imageModels].filter((model) => !VIBBIT_IMAGE_MODELS.has(model)).map((model) => ({ provider: maiziWaterfallModels.has(model) ? 'MAIzi' : 'GRSAI', category: 'image', model })),
     ...FILM_VIDEO_MODELS.filter(({ value }) => !SEEDANCE_MODELS.some((item) => item.value === value))
       .map(({ value, label }) => ({ provider: 'GRSAI', category: 'video', model: value, label })),
     ...TEXT_MODEL_OPTIONS.map(({ value, label }) => ({ provider: maiziTextModels.has(value) ? 'MAIzi' : 'GRSAI', category: 'text', model: value, label })),
