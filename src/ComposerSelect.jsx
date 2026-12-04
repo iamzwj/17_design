@@ -46,7 +46,7 @@ export default function ComposerSelect({ label, value, options, onChange, disabl
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [open])
   useEffect(() => {
-    if (open) menu.current?.querySelector('[aria-selected="true"]')?.focus()
+    if (open) (menu.current?.querySelector('[aria-selected="true"]') || menu.current?.querySelector('[role="option"]:not(:disabled)'))?.focus()
   }, [open])
   function move(event) {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
