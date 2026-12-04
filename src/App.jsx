@@ -1284,7 +1284,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
   }
 
   function generateAgain(task) {
-    if (task.model && ![MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(task.model) && !IMAGE_MODEL_OPTIONS.some((item) => item.value === canonicalImageModel(task.model))) { editTask(task); setError('原模型已移除，请选择可用模型后重新生成'); return }
+    if (task.model && !IMAGE_MODEL_OPTIONS.some((item) => item.value === canonicalImageModel(task.model))) { editTask(task); setError('原模型已移除，请选择可用模型后重新生成'); return }
     if (!getAuthToken()) { onRequireLogin(); return }
     const retrySources = sessionReferenceImages.current.get(task.id) || task.referenceImages || []
     const request = {
@@ -1368,7 +1368,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
         <textarea ref={promptRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitTask() } }} placeholder="描述这一组图片…" rows="2"/>
         <div className="composer-tools"><div className="tool-group">
           <button className="tool-button reference-add" type="button" onClick={() => fileRef.current?.click()} disabled={references.length >= referenceLimit}><Icon name="plus" size={18}/></button><input ref={fileRef} type="file" hidden multiple accept="image/*" onChange={async (event) => { await appendReferences(event.target.files); event.target.value = '' }}/>
-          <ComposerSelect label="生图模型" value={model} options={[...IMAGE_MODEL_OPTIONS, { value: MAIZI_SUNBURST_MODEL, label: 'GPT Image 2.6 Sunburst' }, { value: MAIZI_SR_MODEL, label: 'GPT Image 2.6 Sunburst SR' }]} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
+          <ComposerSelect label="生图模型" value={model} options={IMAGE_MODEL_OPTIONS} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
           <ImageSettings model={model} ratio={ratio} ratios={imageRatioOptions(model, resolution)} onRatio={setRatio} resolution={resolution} onResolution={(nextResolution) => { setResolution(nextResolution); setRatio((current) => normalizedImageRatio(model, nextResolution, current)) }} quality={quality} onQuality={setQuality} count={count} onCount={setCount}/>
           <GenerationSkillPicker target="image" state={skillState}/>
           <KnowledgeContext tool="image"/>
