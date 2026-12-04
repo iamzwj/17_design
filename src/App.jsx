@@ -1,3 +1,4 @@
+import { useImageDownload } from './useImageDownload.js'
 import { installRecommendedSkill, marketSkillQuery, recommendMarketSkill } from './chatSkillMarket.js'
 import { automaticChatSkill } from './automaticChatSkill.js'
 import { MAX_CHAT_HTML_CHARACTERS } from '../shared/chatTextLimits.js'
@@ -26,7 +27,7 @@ import ComplianceReport from './ComplianceReport.jsx'
 import { runComplianceConversation } from './complianceConversation.js'
 import { generatePersistentText, textTaskRuntime, waitForTextTask } from './textTasks.js'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cancelWaterfallTask, clearAuthToken, createConversationImageTask, createWaterfallTask, downloadGeneratedImage, fileToDataUrl, getAuthToken, getCurrentAccount, listWaterfallTasks, loginAccount, logoutAccount, reconnectGoogleDrive, requestLoginCode, saveAuthToken, uploadComplianceImage, uploadChatImage, uploadGoogleDriveImage, waitForConversationImageTask, waterfallReferenceForRequest } from './api.js'
+import { cancelWaterfallTask, clearAuthToken, createConversationImageTask, createWaterfallTask, fileToDataUrl, getAuthToken, getCurrentAccount, listWaterfallTasks, loginAccount, logoutAccount, reconnectGoogleDrive, requestLoginCode, saveAuthToken, uploadComplianceImage, uploadChatImage, uploadGoogleDriveImage, waitForConversationImageTask, waterfallReferenceForRequest } from './api.js'
 import { buildComplianceSystemPrompt, COMPLIANCE_BRANDS } from './complianceRules.js'
 import { Icon } from './icons.jsx'
 import PleaseDayAvatarStudio from './PleaseDayAvatarStudio.jsx'
@@ -356,19 +357,20 @@ function QuietReferenceImage({ src }) {
   return <img className={`quiet-reference-image${loadedSource === src ? ' is-ready' : ''}`} src={src?.startsWith('/api/chat-images/') ? privateSource : src} alt="" loading="lazy" decoding="async" onLoad={() => setLoadedSource(src)} onError={() => setLoadedSource(null)}/>
 }
 
-function WaterfallResultImage({ slot, prompt, urls, onPreview, onRetryLogo }) {
+function WaterfallResultImage({ slot, prompt, urls, thumbnails, onPreview, onRetryLogo }) {
   const [imageState, setImageState] = useState('loading')
+  const download = useImageDownload()
   const previewUrl = waterfallThumbnailUrl(slot.url)
   const thumbnailUrl = waterfallDisplayUrl(slot)
   if (imageState === 'failed') return <div className="waterfall-asset-unavailable" role="status"><b>加载失败</b></div>
   return <>
-    <button type="button" disabled={imageState !== 'ready'} onClick={() => onPreview({ url: previewUrl, urls, prompt })}>
+    <button type="button" disabled={imageState !== 'ready'} onClick={() => onPreview({ url: previewUrl, urls, thumbnails, prompt })}>
       <img className={imageState === 'loading' ? 'is-loading' : ''} src={thumbnailUrl} alt="" loading="lazy" decoding="async" draggable={imageState === 'ready'} onLoad={() => setImageState('ready')} onError={() => setImageState('failed')} onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(GENERATED_IMAGE_DRAG_TYPE, previewUrl); event.dataTransfer.setData('text/uri-list', previewUrl) }}/>
     </button>
     {imageState === 'loading' && <div className="waterfall-asset-loading" role="status" aria-label="图片加载中"><i/><i/><i/></div>}
     {(slot.brandWarning || ['queued', 'running'].includes(slot.logoRepairStatus)) && <div className="waterfall-brand-warning" role="status" title={slot.brandWarning}><span>{['queued', 'running'].includes(slot.logoRepairStatus) ? '正在重新合成Logo…' : 'Logo尚未合成'}</span><button type="button" disabled={['queued', 'running'].includes(slot.logoRepairStatus)} onClick={onRetryLogo}>重试Logo</button></div>}
     {slot.logoApplied && !slot.brandWarning && !['queued', 'running'].includes(slot.logoRepairStatus) && imageState === 'ready' && <button className="waterfall-logo-recompose" type="button" onClick={onRetryLogo} title="使用保留的底图重新排放Logo，不重新生图">重排Logo</button>}
-    {imageState === 'ready' && <button className="waterfall-download" type="button" onClick={() => void downloadGeneratedImage(previewUrl, prompt)} title="下载图片" aria-label="下载图片"><Icon name="download" size={15}/></button>}
+    {imageState === 'ready' && <button className="waterfall-download" type="button" disabled={download.status === 'loading'} aria-busy={download.status === 'loading'} onClick={() => void download.download(previewUrl, prompt)} title={download.error || download.label} aria-label={download.label}><Icon name="download" size={15}/>{download.status && <span role="status">{download.label}</span>}</button>}
   </>
 }
 
@@ -1355,7 +1357,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
           return <article className="waterfall-task" key={task.id}>
           <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.prompt}</b><button type="button" aria-label="复制提示词" title="复制提示词" onClick={() => navigator.clipboard.writeText(task.prompt)}><Icon name="copy" size={14}/></button></div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {imageModelLabel(task.model)} · {task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · {waterfallPixelSize(task)}</small></div></div>{task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClick={() => generateAgain(task)}>再次生成</button></div>}</header>
           {visibleSlots.length > 0 && <div className={`waterfall-grid count-${visibleSlots.length}`}>{visibleSlots.map((slot) => <div className={`waterfall-slot ${slot.status}`} style={{ aspectRatio: (task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO).replace(/[:x]/, ' / ') }} key={slot.index}>
-            {slot.status === 'running' && slot.phase === 'needs-local-skill' && <div className="waterfall-brand-progress" role="status">等待本机 Skill 文件，请在发现 Skill → 已安装中重新下载</div>}{slot.status === 'running' && slot.phase === 'brand-logo' && <div className="waterfall-brand-progress" role="status">检查Logo并合成原图…</div>}{slot.status === 'succeeded' && slot.url ? <WaterfallResultImage slot={slot} prompt={task.prompt} urls={visibleSlots.filter((item) => item.status === 'succeeded' && item.url).map((item) => waterfallThumbnailUrl(item.url))} onPreview={setPreviewImage} onRetryLogo={async () => { try { await retryWaterfallLogo(task.id, slot.index); setRefreshToken((v) => v + 1) } catch (err) { setError(userError(err.message)) } }}/> : <div className="bubble-loader" aria-label="生成中"><i/><i/><i/></div>}
+            {slot.status === 'running' && slot.phase === 'needs-local-skill' && <div className="waterfall-brand-progress" role="status">等待本机 Skill 文件，请在发现 Skill → 已安装中重新下载</div>}{slot.status === 'running' && slot.phase === 'brand-logo' && <div className="waterfall-brand-progress" role="status">检查Logo并合成原图…</div>}{slot.status === 'succeeded' && slot.url ? <WaterfallResultImage slot={slot} prompt={task.prompt} urls={visibleSlots.filter((item) => item.status === 'succeeded' && item.url).map((item) => waterfallThumbnailUrl(item.url))} thumbnails={Object.fromEntries(visibleSlots.filter(item => item.status === 'succeeded' && item.url).map(item => [waterfallThumbnailUrl(item.url), waterfallDisplayUrl(item)]))} onPreview={setPreviewImage} onRetryLogo={async () => { try { await retryWaterfallLogo(task.id, slot.index); setRefreshToken((v) => v + 1) } catch (err) { setError(userError(err.message)) } }}/> : <div className="bubble-loader" aria-label="生成中"><i/><i/><i/></div>}
           </div>)}</div>}
         </article>})}
       </div>}
@@ -1376,7 +1378,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
       </div>
       {error && <small className="composer-note error">{error}{error.includes('Google Drive 授权已失效') && <button className="drive-reconnect" type="button" onClick={() => { void reconnectGoogleDrive().catch((err) => setError(userError(err.message) || '无法打开 Google Drive 授权页面')) }}>重新连接 Google Drive</button>}</small>}
     </div>
-    {previewImage && <ImagePreview url={previewImage.url || previewImage} urls={previewImage.urls} prompt={previewImage.prompt} onClose={() => setPreviewImage(null)}/>} 
+    {previewImage && <ImagePreview url={previewImage.url || previewImage} urls={previewImage.urls} thumbnails={previewImage.thumbnails} prompt={previewImage.prompt} onClose={() => setPreviewImage(null)}/>}
   </section>
 }
 
@@ -1518,7 +1520,7 @@ function ImageComposer({ focusOnOpen, skillState, prompt, setPrompt, ratio, setR
         <div className="tool-group">
           <button className="tool-button reference-add" title="添加参考图" aria-label="添加参考图" onClick={() => fileRef.current?.click()} disabled={references.length >= (editImage ? 3 : 4) - (skillState.selected?.referenceCount || 0)}><Icon name="plus" size={18}/></button>
           <input ref={fileRef} type="file" hidden accept="image/*" multiple onChange={addFiles}/>
-          <ComposerSelect label="生图模型" value={model} options={IMAGE_MODEL_OPTIONS} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
+          <ComposerSelect label="生图模型" value={model} options={[...IMAGE_MODEL_OPTIONS, { value: MAIZI_SUNBURST_MODEL, label: 'GPT Image 2.6 Sunburst' }, { value: MAIZI_SR_MODEL, label: 'GPT Image 2.6 Sunburst SR' }]} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
           <ImageSettings model={model} ratio={ratio} ratios={imageRatioOptions(model, resolution)} onRatio={setRatio} resolution={resolution} onResolution={(nextResolution) => { setResolution(nextResolution); setRatio((current) => normalizedImageRatio(model, nextResolution, current)) }} quality={quality} onQuality={setQuality}/>
           <GenerationSkillPicker target="image" state={skillState}/><KnowledgeContext tool="image"/>
         </div>

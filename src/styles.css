@@ -1012,3 +1012,16 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 
 .chat-image-answer .generated-grid.single { margin-inline-start: 0; }
 .chat-image-answer .answer-plain { margin-top: 12px; }
+
+.waterfall-slot .waterfall-download:has(span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 9px;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  font-size: 12px;
+}
+.waterfall-download[aria-busy="true"], .preview-download[aria-busy="true"] { cursor: progress; }
