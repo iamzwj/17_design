@@ -74,5 +74,5 @@ export function imageResolutionForModel(model, resolution) {
 
 export function availableImageModel(model) {
   const canonical = canonicalImageModel(model)
-  return [...MAIZI_SUNBURST_MODELS, MAIZI_GROK_MODEL].includes(canonical) || IMAGE_MODEL_OPTIONS.some((item) => item.value === canonical) ? canonical : DEFAULT_IMAGE_MODEL
+  return MAIZI_SUNBURST_MODELS.includes(canonical) || IMAGE_MODEL_OPTIONS.some((item) => item.value === canonical) ? canonical : DEFAULT_IMAGE_MODEL
 }
