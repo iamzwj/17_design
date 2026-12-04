@@ -15,9 +15,11 @@ const seasons = [
   { id: 'winter', name: '冬季', clothes: '白色长袖衬衫，深色西装和西裤，黑色皮鞋，外穿深色长款大衣' },
 ]
 const halfSeasons = seasons.map(season => ({ ...season, id: `${season.id}-half`, half: true }))
+const vankeNameplate = 'vanke-nameplate.png'
 const poloUniforms = [
   { business: '研选家POLO衫', brand: '研选家', prefix: 'yanxuan', logo: 'yanxuan-logo.png' },
   { business: '万物云POLO衫', brand: '万物云', prefix: 'onewo', logo: 'onewo-logo.png' },
+  { business: '万科物业小黄衫', brand: '万科物业', prefix: 'vanke', logo: vankeNameplate },
 ]
 const poloStyles = [
   { id: 'short', name: '短袖' },
@@ -28,7 +30,9 @@ function poloSeasons(uniform, half) {
     id: `${uniform.prefix}-${id}${half ? '-half' : ''}`,
     name,
     half,
-    clothes: `深海军蓝${name} POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋`,
+    clothes: uniform.prefix === 'vanke'
+      ? `浅暖黄色${name}翻领小黄衫，同色小纽扣，上衣扎进黑色高腰直筒长裤，搭配黑色皮鞋`
+      : `深海军蓝${name} POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋`,
   }))
 }
 const allSeasons = [...seasons, ...halfSeasons, ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
@@ -173,7 +177,15 @@ async function generate(season, owner = loadedKey) {
       }))
       images.push(...collarReferences)
     }
-    const accessory = polo
+    const isVanke = polo?.prefix === 'vanke'
+    if (isVanke) {
+      const response = await fetch('/uniform-examples/vanke-hair-reference.png')
+      if (!response.ok) throw new Error('发型参考图加载失败，请重试')
+      images.push(await fileToDataUrl(await response.blob()))
+    }
+    const accessory = isVanke
+      ? '严格根据第二张参考图扎起头发，后上方完整露出丸子发髻，黑色发网和黄绿色头花按图复现，正面能看到发髻和头花两侧。头发不可披散，不遮挡胸口，头顶留出完整发髻的空间。浅暖黄色上衣正面保持干净平整，无胸标、铭牌、刺绣或文字。人物正面居中、双肩水平，双臂自然下垂，为后期双胸标保留平整布面。'
+      : polo
       ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '59%、纵向 25%'}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
@@ -255,13 +267,20 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   const context = canvas.getContext('2d')
   context.drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
   if (poloLogo) {
-    const logo = await loadImage(`/uniform-examples/${poloLogo}`)
-    const logoWidth = canvas.width * (half ? 0.135 : 0.08)
-    const logoHeight = logoWidth * logo.naturalHeight / logo.naturalWidth
-    const centerX = canvas.width * (half ? 0.67 : 0.59)
-    const centerY = canvas.height * (half ? 0.61 : 0.25)
+    const badges = poloLogo === vankeNameplate
+      ? [
+          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.65 : 0.265, width: half ? 0.093 : 0.057 },
+          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.63 : 0.25, width: half ? 0.12 : 0.075 },
+        ]
+      : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
+    const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}`)))
     context.imageSmoothingQuality = 'high'
-    context.drawImage(logo, centerX - logoWidth / 2, centerY - logoHeight / 2, logoWidth, logoHeight)
+    badges.forEach((badge, i) => {
+      const logo = logos[i]
+      const logoWidth = canvas.width * badge.width
+      const logoHeight = logoWidth * logo.naturalHeight / logo.naturalWidth
+      context.drawImage(logo, canvas.width * badge.x - logoWidth / 2, canvas.height * badge.y - logoHeight / 2, logoWidth, logoHeight)
+    })
   }
   return canvas.toDataURL('image/png')
 }
@@ -484,7 +503,6 @@ const uniformOptions = [
   { value: 'generic', label: '通用职业装' },
   { value: 'pulin', label: '朴邻职业装' },
   ...poloUniforms.map(({ business }) => ({ value: business, label: business })),
-  { value: '万科物业小黄衫', label: '万科物业小黄衫', disabled: true, status: '暂未开放' },
 ]
 
 export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
@@ -615,7 +633,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=untucked` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=8`} alt={title + '示意图'} />}
+              : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=untucked` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
           </div>
           {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
