@@ -2186,7 +2186,9 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
       if (error) return res.status(400).json({ error })
     }
     const resolvedAspectRatio = supportsImageRatio(settings.model, settings.resolution, aspectRatio) ? aspectRatio : DEFAULT_IMAGE_ASPECT_RATIO
-    const imageSize = generationSize(settings.model, settings.resolution, resolvedAspectRatio)
+    // Maizi determines pixel dimensions upstream; do not label its pending
+    // results with the unrelated standard-model 1K canvas.
+    const imageSize = maiziSunburstModels.has(settings.model) ? null : generationSize(settings.model, settings.resolution, resolvedAspectRatio)
     const now = new Date().toISOString()
     const id = randomUUID()
     const referenceImages = await Promise.all(images.map((source, index) => persistWaterfallReference(source, id, index, req.user.id)))

@@ -324,6 +324,7 @@ function isFailedWaterfallTask(task) {
 }
 
 function waterfallPixelSize(task) {
+  if ([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(task?.model)) return task?.actualGenerationSize || `${String(task?.resolution || '').toUpperCase()} · 实际尺寸待生成`
   return task?.actualGenerationSize || task?.generationSize || '尺寸未记录'
 }
 
