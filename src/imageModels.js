@@ -3,6 +3,11 @@ import { VIBBIT_IMAGE_MODELS, VIBBIT_SUNBURST_MODEL, canonicalImageModel } from 
 export const BANANA_IMAGE_MODEL = 'nano-banana-2.1'
 const BANANA_RATIOS = new Set(['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'])
 
+export const MAIZI_SUNBURST_MODEL = 'gpt-image-2.6-sunburst-t'
+export const MAIZI_SR_MODEL = 'gpt-image-2.6-sunburst-sr'
+export const MAIZI_GROK_MODEL = 'grok-imagine-2.0-t'
+const MAIZI_SUNBURST_MODELS = [MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL]
+const GROK_RATIOS = new Set(['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9'])
 export const STANDARD_IMAGE_MODEL = 'gpt-image-2'
 export const VIP_IMAGE_MODEL = 'gpt-image-2-vip'
 export const DEFAULT_IMAGE_MODEL = 'gpt-image-2.5'
@@ -17,7 +22,7 @@ export const IMAGE_QUALITY_OPTIONS = [
 ]
 
 export function supportsImageResolution(model) {
-  return VIBBIT_IMAGE_MODELS.has(canonicalImageModel(model)) || [BANANA_IMAGE_MODEL, VIP_IMAGE_MODEL].includes(model)
+  return VIBBIT_IMAGE_MODELS.has(canonicalImageModel(model)) || [BANANA_IMAGE_MODEL, VIP_IMAGE_MODEL, ...MAIZI_SUNBURST_MODELS].includes(model)
 }
 
 // The upstream accepts the two 3:1 canvases only from the 2K tier onward.
@@ -25,13 +30,15 @@ export function supportsImageResolution(model) {
 // advertising a size that would be silently substituted by the provider.
 export function supportsImageRatio(model, resolution, ratio) {
   if (parseCustomImageSize(ratio)) return !validateCustomImageSize(model, ratio)
-  if (model === BANANA_IMAGE_MODEL) return BANANA_RATIOS.has(ratio)
+  if (model === MAIZI_GROK_MODEL) return GROK_RATIOS.has(ratio)
+  if ([BANANA_IMAGE_MODEL, ...MAIZI_SUNBURST_MODELS].includes(model)) return BANANA_RATIOS.has(ratio)
   if (!['1:3', '3:1'].includes(ratio)) return true
   return [VIP_IMAGE_MODEL, VIBBIT_SUNBURST_MODEL].includes(canonicalImageModel(model)) && ['2k', '4k'].includes(String(resolution).toLowerCase())
 }
 
 export function imageQualityOptions(model) {
-  if (model === BANANA_IMAGE_MODEL || VIBBIT_IMAGE_MODELS.has(canonicalImageModel(model))) return []
+  if ([BANANA_IMAGE_MODEL, MAIZI_GROK_MODEL, MAIZI_SR_MODEL].includes(model) || VIBBIT_IMAGE_MODELS.has(canonicalImageModel(model))) return []
+  if (model === MAIZI_SUNBURST_MODEL) return [...IMAGE_QUALITY_OPTIONS, { value: 'auto', label: 'auto' }]
   return IMAGE_QUALITY_OPTIONS.slice(0, 3)
 }
 
@@ -67,5 +74,5 @@ export function imageResolutionForModel(model, resolution) {
 
 export function availableImageModel(model) {
   const canonical = canonicalImageModel(model)
-  return IMAGE_MODEL_OPTIONS.some((item) => item.value === canonical) ? canonical : DEFAULT_IMAGE_MODEL
+  return [...MAIZI_SUNBURST_MODELS, MAIZI_GROK_MODEL].includes(canonical) || IMAGE_MODEL_OPTIONS.some((item) => item.value === canonical) ? canonical : DEFAULT_IMAGE_MODEL
 }

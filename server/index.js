@@ -92,12 +92,18 @@ const vipImageSizes = {
     '3:1': '3840x1280', '1:3': '1280x3840',
   },
 }
-const imageModels = new Set(['gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', BANANA_IMAGE_MODEL, ...VIBBIT_IMAGE_MODELS])
+const MAIZI_SUNBURST_MODEL = 'gpt-image-2.6-sunburst-t'
+const MAIZI_SR_MODEL = 'gpt-image-2.6-sunburst-sr'
+const MAIZI_GROK_MODEL = 'grok-imagine-2.0-t'
+const maiziWaterfallModels = new Set([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL, MAIZI_GROK_MODEL])
+const maiziSunburstModels = new Set([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL])
+const grokRatios = new Set(['1:1','2:3','3:2','3:4','4:3','9:16','16:9'])
+const imageModels = new Set([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL, MAIZI_GROK_MODEL, 'gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', BANANA_IMAGE_MODEL, ...VIBBIT_IMAGE_MODELS])
 const imageResolutions = new Set(['1k', '2k', '4k'])
 const supportedImageRatios = new Set(Object.keys(standardImageSizes))
 const DEFAULT_IMAGE_ASPECT_RATIO = '9:16'
 const DEFAULT_IMAGE_QUALITY = 'high'
-const imageQualities = new Set(['low', 'medium', 'high', 'xhigh', 'max'])
+const imageQualities = new Set(['low', 'medium', 'high', 'xhigh', 'max', 'auto'])
 const extremeImageRatios = new Set(['1:3', '3:1'])
 const FESTIVAL_PROMPT_REASONING = 'high'
 const FESTIVAL_PRIMARY_IMAGE_MODEL = 'gpt-image-2.5'
@@ -130,7 +136,8 @@ const festivalAssetFiles = {
 
 function supportsImageRatio(model, resolution, ratio) {
   if (parseCustomImageSize(ratio)) return !validateCustomImageSize(model, ratio)
-  if (model === BANANA_IMAGE_MODEL) return BANANA_RATIOS.has(ratio)
+  if (model === MAIZI_GROK_MODEL) return grokRatios.has(ratio)
+  if (model === BANANA_IMAGE_MODEL || maiziSunburstModels.has(model)) return BANANA_RATIOS.has(ratio)
   if (!extremeImageRatios.has(ratio)) return supportedImageRatios.has(ratio)
   return ['gpt-image-2-vip', 'gpt-image-2.5-sunburst'].includes(upstreamImageModel(model)) && ['2k', '4k'].includes(String(resolution).toLowerCase())
 }
@@ -152,8 +159,8 @@ function imageModelSettings(model, resolution, quality) {
   if (!imageModels.has(selectedModel)) throw Object.assign(new Error('不支持的生图模型'), { status: 400 })
   const selectedQuality = VIBBIT_IMAGE_MODELS.has(selectedModel) ? 'auto' : String(quality || DEFAULT_IMAGE_QUALITY).toLowerCase()
   if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && !imageQualities.has(selectedQuality)) throw Object.assign(new Error('出图质量仅支持 low、medium、high、xhigh 或 max'), { status: 400 })
-  if (['xhigh', 'max'].includes(selectedQuality)) throw Object.assign(new Error('此模型仅支持 low、medium 或 high 质量'), { status: 400 })
-  if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && ![BANANA_IMAGE_MODEL, 'gpt-image-2-vip'].includes(selectedModel)) return { model: selectedModel, resolution: '1k', quality: selectedQuality }
+  if (!maiziSunburstModels.has(selectedModel) && !VIBBIT_IMAGE_MODELS.has(selectedModel) && ['xhigh', 'max', 'auto'].includes(selectedQuality)) throw Object.assign(new Error('此模型仅支持 low、medium 或 high 质量'), { status: 400 })
+  if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && ![BANANA_IMAGE_MODEL, 'gpt-image-2-vip', MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(selectedModel)) return { model: selectedModel, resolution: '1k', quality: selectedQuality }
   const selectedResolution = String(resolution || '2k').toLowerCase()
   if (!imageResolutions.has(selectedResolution)) throw Object.assign(new Error('清晰度仅支持 1K、2K 或 4K'), { status: 400 })
   return { model: selectedModel, resolution: selectedResolution, quality: selectedQuality }
@@ -538,7 +545,7 @@ function knowledgeMiddleware(tool) {
       const context = req.body.__knowledge
       if (context && tool === 'image') {
         const images = req.body.images || []
-        const limit = req.path === '/api/image' ? 4 : 9
+        const limit = req.path === '/api/image' ? 4 : maiziSunburstModels.has(req.body.model) && req.body.surface !== 'conversation' ? 16 : 9
         if (!Array.isArray(images) || images.length + context.images.length > limit) throw Object.assign(new Error(`品牌素材和上传参考图合计最多 ${limit} 张，请减少参考图`), { status: 400 })
         if (String(req.body.prompt || '').length + context.prompt.length > 29000) throw Object.assign(new Error('提示词和品牌规则超过长度预算，请精简提示词'), { status: 400 })
         req.body.__userPrompt = req.body.prompt
@@ -718,6 +725,7 @@ async function vibbitImageReference(source) {
 async function generateImage(config, { signal, sync = false } = {}) {
   const model = upstreamImageModel(config.model)
   const prompt = imagePromptWithCurrentDate(config.prompt).slice(0, 30_000)
+  if (maiziWaterfallModels.has(model)) return maiziImages().generate({ model, prompt, images: config.images, ratio: config.ratio || config.aspectRatio, resolution: config.resolution, quality: config.quality }, { signal, sync })
   if (VIBBIT_IMAGE_MODELS.has(model)) {
     const images = await Promise.all(config.images.map(vibbitImageReference))
     let result = await submitVibbitImage({ model, prompt, size: config.size, images }, signal)
@@ -974,7 +982,7 @@ async function runWaterfallSlot(taskId, slotIndex, config) {
       } else {
         updateWaterfallTask(taskId, (task) => ({ ...task, slots: task.slots.map((slot, index) => index === slotIndex ? { ...slot, attempt, phase: attempt > 1 ? 'retrying' : 'submitting', submissionStartedAt: new Date().toISOString(), lastEvent: attempt > 1 ? '上游短暂失败，正在自动重试' : '正在提交到生图服务' } : slot) }))
         const model = upstreamImageModel(config.model)
-        provider = VIBBIT_IMAGE_MODELS.has(model) ? 'vibbit' : 'grsai'
+        provider = maiziWaterfallModels.has(model) ? 'maizi' : VIBBIT_IMAGE_MODELS.has(model) ? 'vibbit' : 'grsai'
         const size = provider === 'vibbit' ? generationSize(model, config.resolution, config.ratio) : config.aspectRatio
         result = await generateImage({ ...config, size }, { signal: controller.signal })
         id = upstreamId(result)
@@ -1060,7 +1068,8 @@ async function runWaterfallTask(task, images) {
       updateWaterfallTask(task.id, (current) => ({ ...current, slots: current.slots.map((slot) => ({ ...slot, phase: 'knowledge', lastEvent: '检索品牌资料' })) }))
       const user = listUsers().find((u) => u.id === task.userId)
       const context = await knowledge.prepare(user, { prompt: task.prompt, model: task.model, removeBackground: task.removeBackground, knowledge: task.knowledgeSelection }, 'image')
-      if (images.length + context.referenceImages.length > 9) throw new Error('品牌素材与上传参考图合计最多 9 张，请减少参考图')
+      if (task.model === MAIZI_GROK_MODEL && context.referenceImages.length) throw new Error('Grok Imagine 2.0 T 不支持品牌参考图，请更换模型')
+      if (images.length + context.referenceImages.length > (maiziSunburstModels.has(task.model) ? 16 : 9)) throw new Error(`品牌素材与上传参考图合计最多 ${maiziSunburstModels.has(task.model) ? 16 : 9} 张，请减少参考图`)
       if ((task.effectivePrompt || task.prompt).length + context.prompt.length > 29000) throw new Error('品牌规则和提示词超过长度预算，请精简提示词')
       task = updateWaterfallTask(task.id, (current) => ({ ...current, knowledgePrepared: true, knowledgeTraceId: context.id, effectivePrompt: `${task.effectivePrompt || task.prompt}\n\n${context.prompt}`, referenceCount: images.length + context.referenceImages.length }))
       knowledge.finish(context.id, { taskId: task.id, model: task.model, status: task.status })
@@ -2166,7 +2175,9 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     const { prompt, images = [], aspectRatio = DEFAULT_IMAGE_ASPECT_RATIO, count = 2, model, resolution, quality = DEFAULT_IMAGE_QUALITY, clientRequestId, surface, removeBackground = false, backgroundColor = '#ff00ff' } = req.body
     const requestedCount = Number(count)
     if (!prompt || typeof prompt !== 'string') return res.status(400).json({ error: '提示词不能为空' })
-    if (!Array.isArray(images) || images.length + (Array.isArray(req.body.knowledge?.assetIds) ? req.body.knowledge.assetIds.length : 0) > 9) return res.status(400).json({ error: '品牌素材和上传参考图合计最多 9 张' })
+    if (model === MAIZI_GROK_MODEL && (images.length || req.body.knowledge?.assetIds?.length)) return res.status(400).json({ error: 'Grok Imagine 2.0 T 仅支持文生图' })
+    const referenceLimit = maiziSunburstModels.has(model) && surface !== 'conversation' ? 16 : 9
+    if (!Array.isArray(images) || images.length + (Array.isArray(req.body.knowledge?.assetIds) ? req.body.knowledge.assetIds.length : 0) > referenceLimit) return res.status(400).json({ error: `品牌素材和上传参考图合计最多 ${referenceLimit} 张` })
     if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 4) return res.status(400).json({ error: '生成数量必须为 1 至 4 张' })
     if (removeBackground) chromaKeyRgb(backgroundColor)
     const settings = imageModelSettings(model, resolution, quality)

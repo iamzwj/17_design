@@ -49,7 +49,7 @@ import { fetchTextModels } from './api.js'
 import './complianceBrand.css'
 import { retryWaterfallLogo } from './logoRepair.js'
 import ImageSettings from './ImageSettings.jsx'
-import { DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION, IMAGE_MODEL_OPTIONS, availableImageModel, imageQualityForModel, supportsImageRatio, supportsImageResolution, imageCreditCost, imageResolutionForModel } from './imageModels.js'
+import { MAIZI_GROK_MODEL, MAIZI_SR_MODEL, MAIZI_SUNBURST_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION, IMAGE_MODEL_OPTIONS, availableImageModel, imageQualityForModel, supportsImageRatio, supportsImageResolution, imageCreditCost, imageResolutionForModel } from './imageModels.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 
 const MODULES = [
@@ -1058,7 +1058,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
   const openAtLatest = useRef(true)
   const followLatestTask = useRef(false)
   const selectedSkillDefinition = skillState.selected
-  const referenceLimit = 9 - (selectedSkillDefinition?.referenceCount || 0)
+  const referenceLimit = (model === MAIZI_GROK_MODEL ? 0 : [MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(model) ? 16 : 9) - (selectedSkillDefinition?.referenceCount || 0)
 
   useEffect(() => {
     tasksRef.current = tasks
@@ -1212,6 +1212,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
   async function submitTask() {
     if (!prompt.trim() || submitting) return
     if (!getAuthToken()) { onRequireLogin(); return }
+    if (model === MAIZI_GROK_MODEL && (references.length || selectedSkillDefinition?.referenceCount)) { setError('Grok Imagine 2.0 T 仅支持文生图，请移除参考图或更换模型'); return }
     if (references.length > referenceLimit) { setError('已选 Skill 会占用 1 张参考图位置，请先移除一张参考图'); return }
     setSubmitting(true); setError(''); setInitialLoading(false)
     const referenceSnapshot = references.map((item) => item.src)
@@ -1282,7 +1283,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
   }
 
   function generateAgain(task) {
-    if (task.model && !IMAGE_MODEL_OPTIONS.some((item) => item.value === canonicalImageModel(task.model))) { editTask(task); setError('原模型已移除，请选择可用模型后重新生成'); return }
+    if (task.model && ![MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL, MAIZI_GROK_MODEL].includes(task.model) && !IMAGE_MODEL_OPTIONS.some((item) => item.value === canonicalImageModel(task.model))) { editTask(task); setError('原模型已移除，请选择可用模型后重新生成'); return }
     if (!getAuthToken()) { onRequireLogin(); return }
     const retrySources = sessionReferenceImages.current.get(task.id) || task.referenceImages || []
     const request = {
@@ -1366,7 +1367,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
         <textarea ref={promptRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) { event.preventDefault(); submitTask() } }} placeholder="描述这一组图片…" rows="2"/>
         <div className="composer-tools"><div className="tool-group">
           <button className="tool-button reference-add" type="button" onClick={() => fileRef.current?.click()} disabled={references.length >= referenceLimit}><Icon name="plus" size={18}/></button><input ref={fileRef} type="file" hidden multiple accept="image/*" onChange={async (event) => { await appendReferences(event.target.files); event.target.value = '' }}/>
-          <ComposerSelect label="生图模型" value={model} options={IMAGE_MODEL_OPTIONS} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
+          <ComposerSelect label="生图模型" value={model} options={[...IMAGE_MODEL_OPTIONS, { value: MAIZI_SUNBURST_MODEL, label: 'GPT Image 2.6 Sunburst 特惠' }, { value: MAIZI_SR_MODEL, label: 'GPT Image 2.6 Sunburst SR' }, { value: MAIZI_GROK_MODEL, label: 'Grok Imagine 2.0 T' }]} onChange={(nextModel) => { const nextResolution = supportsImageResolution(nextModel) ? '2k' : '1k'; setModel(nextModel); setResolution(nextResolution); setQuality((current) => imageQualityForModel(nextModel, current)); setRatio((current) => normalizedImageRatio(nextModel, nextResolution, current)) }}/>
           <ImageSettings model={model} ratio={ratio} ratios={imageRatioOptions(model, resolution)} onRatio={setRatio} resolution={resolution} onResolution={(nextResolution) => { setResolution(nextResolution); setRatio((current) => normalizedImageRatio(model, nextResolution, current)) }} quality={quality} onQuality={setQuality} count={count} onCount={setCount}/>
           <GenerationSkillPicker target="image" state={skillState}/>
           <KnowledgeContext tool="image"/>
