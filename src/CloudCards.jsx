@@ -216,7 +216,7 @@ export function CloudCardAdmin() {
     {notice && <p role="status">{notice}</p>}
     <div className="cloud-card-table" role="region" aria-label="卡密列表" tabIndex={0}><table>
       <thead><tr><th>卡密</th><th>状态</th><th>到账积分</th><th>兑换账号</th><th>兑换时间</th></tr></thead>
-      <tbody>{visibleCards.map((card, index) => <tr key={card.id} className={!card.redeemedAt && visibleCards[index - 1]?.redeemedAt ? 'cloud-card-status-boundary' : undefined}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code>{!card.redeemedAt && card.canCopy && <button type="button" aria-label="复制完整卡密" title="复制完整卡密" onClick={async () => {
+      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code>{!card.redeemedAt && card.canCopy && <button type="button" aria-label="复制完整卡密" title="复制完整卡密" onClick={async () => {
         setError('')
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': getCloudCardCode(card.id).then(({ code }) => new Blob([code], { type: 'text/plain' })) })])
