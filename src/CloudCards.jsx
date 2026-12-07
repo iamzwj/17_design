@@ -146,13 +146,13 @@ export function CloudCardAdmin() {
     {notice && <p role="status">{notice}</p>}
     <div className="cloud-card-table" role="region" aria-label="卡密列表" tabIndex={0}><table>
       <thead><tr><th>卡密</th><th>云朵面额</th><th>状态</th><th>到账积分</th><th>兑换账号</th><th>兑换时间</th></tr></thead>
-      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code><button type="button" disabled={!card.canCopy} aria-label="复制完整卡密" title={card.canCopy ? '复制完整卡密' : '旧卡未保存完整卡密'} onClick={async () => {
+      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code>{card.canCopy && <button type="button" aria-label="复制完整卡密" title="复制完整卡密" onClick={async () => {
         setError('')
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': getCloudCardCode(card.id).then(({ code }) => new Blob([code], { type: 'text/plain' })) })])
           setNotice('已复制卡密。')
         } catch { setError('复制失败，请检查剪贴板权限后重试。') }
-      }}><Icon name="copy" size={15}/></button></span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}</tbody>
+      }}><Icon name="copy" size={15}/></button>}</span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}</tbody>
     </table>{!visibleCards.length && <p>{unusedOnly ? '暂无未使用卡密' : '暂无卡密'}</p>}</div>
   </section>
 }
