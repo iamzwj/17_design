@@ -145,3 +145,15 @@
 .cloud-card-result { display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px; background: rgb(var(--theme-blue-rgb) / .11); }
 .cloud-card-result strong { color: var(--accent); }
 .cloud-card-result p { color: var(--muted); }
+
+.cloud-card-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cloud-card-state.is-redeemed { background: var(--dp-muted-surface); color: var(--mid); }
+.cloud-card-state.is-unused { background: rgb(var(--theme-blue-rgb) / .13); color: var(--accent); }
+.cloud-card-table tr.cloud-card-status-boundary td { border-top: 1px solid var(--dp-rule); }

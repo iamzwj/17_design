@@ -12,3 +12,11 @@
 # Project deployment requirement
 
 - After completing and validating a user-requested change in this project, automatically commit only the scoped changes, push, deploy through the current production workflow, and verify production without asking for separate deployment approval. Do not deploy when the user explicitly requests local-only work, preview-only work, or waiting for confirmation. Keep unrelated worktree changes out of the deployment commit.
+
+## 默认发布
+
+D-Gen 产品改动通过验证后默认部署到正式站并核验，无需用户另发部署指令。用户明确要求仅本地或暂不上线时按其要求执行。
+
+## 文件上传交互
+
+所有新增或改造的上传入口同时支持点击选文件和拖入上传。两种方式共用校验和错误反馈。拖入时高亮投放区，并分别验收点击选择、拖入有效文件与拖入不支持的文件。
