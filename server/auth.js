@@ -347,7 +347,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   app.post('/api/auth/cloud-cards/redeem', requireAuth, (req, res) => cardRequest(req, res, true))
   app.post('/api/admin/cloud-cards', requireAdmin, (req, res) => {
     res.json({ cards: store.cloudCards.map(({ hash, suffix, masked, code, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
-      id: hash, suffix, masked, canCopy: Boolean(code && !redeemedAt), redeemedAt, credited, cloudPoints,
+      id: hash, suffix, masked, canCopy: Boolean(code && !redeemedAt), redeemedAt, credited, cloudPoints, faceCredits: redeemedAt && credited != null ? credited : cardDetails({ cloudPoints }).credits,
       account: store.users.find((user) => user.id === redeemedBy)?.email,
     })) })
   })
