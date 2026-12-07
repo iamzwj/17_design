@@ -1,0 +1,63 @@
+name: Replace production cloud cards
+on: workflow_dispatch
+permissions: {}
+concurrency: 17design-production
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    env:
+      CARD_BATCH: ${{ secrets.DGEN_ONE_TIME_CARD_BATCH }}
+      SSH_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+    steps:
+      - name: Replace batch over production SSH
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          test -n "$CARD_BATCH"
+          {
+          printf 'CARD_BATCH=%q\n' "$CARD_BATCH"
+          cat <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          exec 9>/tmp/17design-deploy.lock
+          flock -x 9
+          cd /home/ubuntu/17_design
+          sudo systemctl stop 17design
+          trap 'sudo systemctl start 17design' EXIT
+          CARD_BATCH="$CARD_BATCH" node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          import {createHash} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const file = 'data/auth.json'
+          const raw = fs.readFileSync(file)
+          const store = JSON.parse(raw)
+          const hash = code => createHash('sha256').update(code).digest('hex')
+          const rows = JSON.parse(Buffer.from(process.env.CARD_BATCH, 'base64').toString('utf8'))
+          assert.equal(rows.length, 20)
+          assert.equal(new Set(rows).size, 20)
+          assert.ok(rows.every(code => /^CLOUD-[A-F0-9]{32}$/.test(code)))
+          const old = store.cloudCards || []
+          const retired = new Set(store.retiredCloudCardHashes || [])
+          const cards = rows.map(code => ({ hash: hash(code), code, suffix: code.slice(-6), masked: code.slice(0,5)+'***'+code.slice(-4), cloudPoints: 50 }))
+          const current = new Set(old.map(card => card.hash))
+          if (current.size === 20 && cards.every(card => current.has(card.hash))) {
+            console.log('The 20 replacement cards are already installed.')
+          } else {
+            assert.ok(cards.every(card => !current.has(card.hash) && !retired.has(card.hash)))
+            const next = { ...store, cloudCards: cards, retiredCloudCardHashes: [...new Set([...retired, ...current])] }
+            fs.writeFileSync(file+'.before-card-rotation-'+Date.now(), raw, { flag: 'wx', mode: 0o600 })
+            const temp = file+'.rotate-'+process.pid
+            fs.writeFileSync(temp, JSON.stringify(next), { flag: 'wx', mode: 0o600 })
+            fs.renameSync(temp, file)
+            const saved = JSON.parse(fs.readFileSync(file))
+            assert.deepEqual(saved.users, store.users)
+            assert.deepEqual(saved.cloudCards.map(card => card.hash), cards.map(card => card.hash))
+            console.log('Replaced old cards with 20 new cards; user balances verified unchanged.')
+          }
+          NODE
+          REMOTE
+          } | ssh -o BatchMode=yes ubuntu@49.235.121.231 'bash -s'
+          curl -fsS --retry 4 --retry-delay 2 https://17design.fun/api/health >/dev/null
