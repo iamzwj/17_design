@@ -140,6 +140,27 @@ function uniformExample(season, polo, generic, color, gender) {
   return `/uniform-examples/${polo ? season.id : `${variant}-${season.id}`}.webp`
 }
 
+const isVankeLong = id => id === 'vanke-long' || id === 'vanke-long-half'
+const uniformVersion = id => isVankeLong(id) ? 4 : 3
+
+async function reviewVankePlacket(url, half) {
+  const image = await loadImage(url)
+  const canvas = document.createElement('canvas')
+  const { naturalWidth: width, naturalHeight: height } = image
+  canvas.width = Math.round(width * .54)
+  canvas.height = Math.round(height * (half ? .48 : .28))
+  canvas.getContext('2d').drawImage(image, width * .23, height * (half ? .51 : .16), canvas.width, canvas.height, 0, 0, canvas.width, canvas.height)
+  const { content } = await generateText({
+    imageAnalysisMode: 'general',
+    knowledge: {},
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: '只审核这张黄色上衣躯干特写。观察衣服中轴：纽扣和门襟只能出现在靠近领口的短段，胸标高度以下直到下摆必须是连续无开襟、无纽扣的布面。如果看到中下胸或腹部有纽扣、纵向开襟，或者无法确认短门襟，请返回 FAIL。确认是短门襟套头 Polo 才返回 PASS。只输出 PASS 或 FAIL。' },
+      { type: 'image_url', image_url: { url: canvas.toDataURL('image/jpeg', .94) } },
+    ] }],
+  })
+  return content?.trim() === 'PASS'
+}
+
 async function reviewUniform(url, example, rules) {
   const images = await Promise.all([url, example].map(source => compressReference(source, 1200)))
   const { content } = await generateText({
@@ -165,7 +186,10 @@ async function finish(id, taskId, owner) {
       ? await cropPortraitPhoto(result.urls[0], id.endsWith('-half'), card.poloLogo || (card.applyYanxuanLogo ? poloUniforms[0].logo : undefined))
       : result.urls[0]
     if (card?.example) {
-      const verdict = await reviewUniform(url, card.example, card.reviewRules)
+      const placketPass = !isVankeLong(id) || await reviewVankePlacket(url, id.endsWith('-half'))
+      const verdict = placketPass
+        ? await reviewUniform(url, card.example, card.reviewRules)
+        : { pass: false, reason: '长袖小黄衫必须为套头 Polo，短门襟以下到腰部不能有纽扣或开襟。' }
       if (!verdict.pass) {
         const reason = typeof verdict.reason === 'string' ? verdict.reason.slice(0, 300) : '着装与示意图不一致'
         const season = allSeasons.find(item => item.id === id)
@@ -176,7 +200,7 @@ async function finish(id, taskId, owner) {
         throw new Error(`出图未通过审核：${reason}`)
       }
     }
-    update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
+    update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: card?.example ? uniformVersion(id) : 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
   } catch (error) {
     update(current => ({ ...current, cards: { ...current.cards, [id]: { ...current.cards[id], status: 'error', error: error.message } } }), owner)
   } finally { active.delete(taskId) }
@@ -598,7 +622,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     : (half ? halfSeasons : seasons)
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
-  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== 3 || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
+  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id) || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
   const showColor = portraitOnly && view.uniformBusiness === 'generic'
   const uniformColor = resolveUniformColor(view.uniformColor).value
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
@@ -662,7 +686,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
       </div>
       <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const card = view.cards[season.id]
-        const photo = card?.uniformVersion === 3 ? card.url : ''
+        const photo = card?.uniformVersion === uniformVersion(season.id) ? card.url : ''
         const title = (selectedPolo ? selectedPolo.brand : portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
         return <article key={season.id}>
           <h3>{season.name}着装</h3>
