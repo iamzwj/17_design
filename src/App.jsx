@@ -1551,7 +1551,14 @@ function extractChatHtmlBody(source) {
 
 const isChatHtmlFile = (file) => /\.html?$/i.test(file.name) || file.type === 'text/html'
 
+const NEW_CHAT_SHORTCUTS = [
+  { prompt: '帮我做 HTML 演示文稿', detail: '整理内容并规划逐页结构' },
+  { prompt: '帮我生成品牌社区营销方案', detail: '按品牌和社区场景策划', skillId: 'community-proposal-generator' },
+  { prompt: '帮我把图片转成可编辑 PPT', detail: '接着上传一张参考图片', skillId: 'image-to-editable-ppt' },
+]
+
 function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
+  const chatInputRef = useRef(null)
   const brandScope = scopedBrand(user)
   const chatSkill = useGenerationSkill('chat')
   const [activitySkillId, setActivitySkillId] = useState('')
@@ -2003,6 +2010,17 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       {messages.length === 0 && runningRequests.length === 0 && !activityImageGroups?.unmatched.length ? <div className="welcome text-welcome">
         <div className={`text-orb ${type}`}><Icon name={type === 'compliance' ? 'shield' : 'spark'} size={38}/></div>
         <div className="eyebrow">{copy.eyebrow}</div><h1>{copy.title}</h1><p>{copy.subtitle}</p>{type === 'strategy' && <ActivityStrategy brandScope={brandScope} value={activityContext} onChange={setActivityContext} onPrompt={(prompt, append) => setInput(current => activityFormatDraft(current, prompt, append))}/>}
+        {type === 'chat' && <div className="new-chat-shortcuts" aria-label="聊天快捷卡片">
+          {NEW_CHAT_SHORTCUTS.map(({ prompt, detail, skillId }) => <button type="button" key={prompt} onClick={() => {
+            setInput(prompt)
+            chatSkill.select(skillId || '')
+            setAttachmentError('')
+            chatInputRef.current?.focus()
+          }}>
+            <strong>{prompt}</strong>
+            <small>{detail}</small>
+          </button>)}
+        </div>}
       </div> : <div className="message-list text-list">{messages.map((message, index) => {
         const messageRef = runningRequests.length === 0 && index === messages.length - 1 ? focusRef : null
         const imageRecords = activityImageGroups?.byMessage.get(index)
@@ -2050,7 +2068,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       {['compliance', 'chat'].includes(type) && draggingComplianceFiles && <div className="image-drop-zone" aria-hidden="true"><span><Icon name="plus" size={16}/></span><b>{type === 'chat' ? '松开以上传图片或文件' : '松开以上传图片'}</b><small>支持多张</small></div>}
       {['compliance', 'chat'].includes(type) && attachments.some((file) => file.kind === 'image' && file.src) && <div className="reference-strip">{attachments.filter((file) => file.kind === 'image' && file.src).map((file, index) => <div key={file.name + index}><button type="button" className="reference-preview" onClick={() => setPreviewImage(file.src)} aria-label={`预览上传图片 ${index + 1}`}><QuietReferenceImage src={file.src}/></button><button type="button" className="reference-remove" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除图片 ${index + 1}`}><Icon name="x" size={13}/></button></div>)}</div>}
       {['compliance', 'chat'].includes(type) && attachments.some((file) => file.kind !== 'image') && <div className="compliance-file-strip">{attachments.filter((file) => file.kind !== 'image').map((file, index) => <span key={file.name + index}><Icon name="book" size={14}/><b>{file.name}</b><button type="button" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除文件 ${index + 1}`}><Icon name="x" size={12}/></button></span>)}</div>}
-      <textarea autoFocus={Boolean(conversation?.id)} rows="3" value={input} onPaste={handleChatImagePaste} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} placeholder={type === 'chat' ? '告诉我你想做什么，或拖入文件…' : copy.placeholder}/><div className="composer-tools">
+      <textarea ref={chatInputRef} autoFocus={Boolean(conversation?.id)} rows="3" value={input} onPaste={handleChatImagePaste} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} placeholder={type === 'chat' ? '告诉我你想做什么，或拖入文件…' : copy.placeholder}/><div className="composer-tools">
         {type === 'compliance' ? <div className="tool-group">
           <button className="tool-button reference-add" type="button" title="上传文件" aria-label="上传文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 4}><Icon name="plus" size={18}/></button>
           <input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.xml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/*" onChange={addComplianceFiles}/>
