@@ -10,11 +10,14 @@
 .cloud-card-table table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; }
 .cloud-card-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--dp-border); }
 .account-credit-row { position: relative; }
+.account-credit-row .account { padding-inline-end: 58px; }
 .account-credit-row .account b { min-width: 0; overflow: hidden; display: block; text-overflow: ellipsis; white-space: nowrap; }
-.account-credit-row .account small { display: block; margin-top: 2px; opacity: 0; }
-.account-credit-inline { position: absolute; inset-inline-start: 49px; bottom: 3px; display: flex; align-items: center; gap: 7px; white-space: nowrap; pointer-events: none; }
-.account-credit-inline small { color: var(--accent); font-size: var(--dp-typography-label); font-weight: 600; letter-spacing: .02em; }
+.account-credit-row .account small { display: block; margin-top: 2px; }
 .account-redeem {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
