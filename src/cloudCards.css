@@ -141,3 +141,7 @@
   font-size: 11px;
   pointer-events: none;
 }
+
+.cloud-card-result { display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px; background: rgb(var(--theme-blue-rgb) / .11); }
+.cloud-card-result strong { color: var(--accent); }
+.cloud-card-result p { color: var(--muted); }

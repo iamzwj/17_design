@@ -365,3 +365,5 @@ export const getCloudCards = () => post('/api/admin/cloud-cards', {})
 export const importCloudCards = (payload) => post('/api/admin/cloud-cards/import', payload)
 
 export const getCloudCardCode = (id) => post('/api/admin/cloud-cards/copy', { id })
+
+export const exportCloudCards = () => post('/api/admin/cloud-cards/export', {})

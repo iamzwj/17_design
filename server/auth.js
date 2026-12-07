@@ -347,13 +347,26 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   app.post('/api/auth/cloud-cards/redeem', requireAuth, (req, res) => cardRequest(req, res, true))
   app.post('/api/admin/cloud-cards', requireAdmin, (req, res) => {
     res.json({ cards: store.cloudCards.map(({ hash, suffix, masked, code, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
-      id: hash, suffix, masked, canCopy: Boolean(code), redeemedAt, credited, cloudPoints,
+      id: hash, suffix, masked, canCopy: Boolean(code && !redeemedAt), redeemedAt, credited, cloudPoints,
       account: store.users.find((user) => user.id === redeemedBy)?.email,
+    })) })
+  })
+  app.post('/api/admin/cloud-cards/export', requireAdmin, (_req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const accounts = new Map(store.users.map(({ id, email }) => [id, email]))
+    const cards = [...store.cloudCards].sort((a, b) => (b.redeemedAt || '').localeCompare(a.redeemedAt || ''))
+    res.json({ cards: cards.map(({ code, masked, suffix, cloudPoints, redeemedAt, redeemedBy, credited }) => ({
+      code: (!redeemedAt && code) || masked || '***' + String(suffix || '').slice(-4),
+      cloudPoints,
+      redeemedAt,
+      credited,
+      account: accounts.get(redeemedBy) || '',
     })) })
   })
   app.post('/api/admin/cloud-cards/copy', requireAdmin, (req, res) => {
     res.set('Cache-Control', 'no-store')
     const card = store.cloudCards.find(({ hash }) => hash === req.body?.id)
+    if (card?.redeemedAt) return res.status(409).json({ error: '此卡已兑换' })
     if (!card?.code) return res.status(404).json({ error: '此卡没有保存完整卡密' })
     res.json({ code: card.code })
   })

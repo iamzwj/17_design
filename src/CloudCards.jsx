@@ -1,6 +1,6 @@
 import { Icon } from './icons.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { getCloudCardCode, getCloudCards, importCloudCards, previewCloudCard, redeemCloudCard } from './api.js'
+import { exportCloudCards, getCloudCardCode, getCloudCards, importCloudCards, previewCloudCard, redeemCloudCard } from './api.js'
 import './cloudCards.css'
 
 export function CloudCardRedemption({ onClose, onUserUpdate }) {
@@ -37,15 +37,20 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
     <h2 id="cloud-card-title">云朵卡密兑换</h2>
     <form className="cloud-card-form" onSubmit={submit}>
       <div className="cloud-card-body">
+        {complete ? <div className="cloud-card-result" role="status">
+          <strong>{message}</strong>
+          <p>到账积分永久有效。</p>
+        </div> : <>
         <label>充值卡卡密
           <input value={code} placeholder="输入充值卡卡密" autoComplete="off" spellCheck={false} maxLength={128} disabled={pending || complete} onChange={(event) => { setCode(event.target.value); setPreview(null); setMessage('') }}/>
         </label>
         {preview && <strong className="cloud-card-preview">{preview.cloudPoints} 云朵积分 = {preview.credits} D-Gen 积分</strong>}
-        {message && <p className={complete ? 'cloud-card-success' : 'cloud-card-error'} role="status">{message}</p>}
+        {message && <p className="cloud-card-error" role="status">{message}</p>}
         <div className="cloud-card-note">
           <p>兑换后不可撤销，也不能退回云朵积分。</p>
           <p>到账的 D-Gen 积分永久有效。</p>
         </div>
+        </>}
       </div>
       <footer className="cloud-card-footer">
         <p className="cloud-card-contact">如需购买积分请联系<wbr/><span>zhangwj159。</span></p>
@@ -60,6 +65,7 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
 
 export function CloudCardAdmin() {
   const [cards, setCards] = useState([])
+  const [exporting, setExporting] = useState(false)
   const [unusedOnly, setUnusedOnly] = useState(false)
   const [copiedCard, setCopiedCard] = useState(null)
   const copyTimer = useRef(null)
@@ -89,6 +95,34 @@ export function CloudCardAdmin() {
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
+  async function downloadSpreadsheet() {
+    if (exporting) return
+    setExporting(true)
+    setError('')
+    try {
+      const [XLSX, { cards: records }] = await Promise.all([import('xlsx'), exportCloudCards()])
+      const time = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+      })
+      const sheet = XLSX.utils.aoa_to_sheet([
+        ['卡密', '云朵积分', '兑换状态', '到账积分', '兑换账号', '兑换时间（北京时间）'],
+        ...records.map((card) => [
+          card.code, card.cloudPoints, card.redeemedAt ? '已兑换' : '未兑换',
+          card.credited ?? '', card.account || '', card.redeemedAt ? time.format(new Date(card.redeemedAt)) : '',
+        ]),
+      ])
+      sheet['!cols'] = [42, 12, 12, 12, 32, 25].map((wch) => ({ wch }))
+      const workbook = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(workbook, sheet, '卡密兑换记录')
+      XLSX.writeFile(workbook, '云朵卡密兑换记录.xlsx')
+    } catch (err) {
+      setError(err.message || '导出失败，请稍后重试。')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function readSpreadsheet(file) {
     if (busy || reading) return
     setSpreadsheet(null)
@@ -175,13 +209,14 @@ export function CloudCardAdmin() {
       <div className="cloud-card-actions">
         <label><input type="checkbox" checked={unusedOnly} onChange={(event) => setUnusedOnly(event.target.checked)}/> 未使用</label>
         <button disabled={busy || reading} type="button" onClick={() => void run()}>刷新</button>
+        <button disabled={busy || reading || exporting} type="button" onClick={() => void downloadSpreadsheet()}>{exporting ? '导出中…' : '导出 Excel'}</button>
       </div>
     </header>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="cloud-card-table" role="region" aria-label="卡密列表" tabIndex={0}><table>
       <thead><tr><th>卡密</th><th>云朵面额</th><th>状态</th><th>到账积分</th><th>兑换账号</th><th>兑换时间</th></tr></thead>
-      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code>{card.canCopy && <button type="button" aria-label="复制完整卡密" title="复制完整卡密" onClick={async () => {
+      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code>{!card.redeemedAt && card.canCopy && <button type="button" aria-label="复制完整卡密" title="复制完整卡密" onClick={async () => {
         setError('')
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': getCloudCardCode(card.id).then(({ code }) => new Blob([code], { type: 'text/plain' })) })])
@@ -189,7 +224,7 @@ export function CloudCardAdmin() {
           setCopiedCard(card.id)
           copyTimer.current = setTimeout(() => setCopiedCard(null), 1800)
         } catch { setError('复制失败，请检查剪贴板权限后重试。') }
-      }}><Icon name="copy" size={15}/></button>}{copiedCard === card.id && <span className="cloud-card-copied" role="status">已复制</span>}</span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}
+      }}><Icon name="copy" size={15}/></button>}{!card.redeemedAt && copiedCard === card.id && <span className="cloud-card-copied" role="status">已复制</span>}</span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}
         {!visibleCards.length && <tr><td colSpan={6} className="cloud-card-empty">{unusedOnly ? '暂无未使用卡密' : '暂无卡密'}</td></tr>}
       </tbody>
     </table></div>
