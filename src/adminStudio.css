@@ -82,3 +82,37 @@
   font: inherit;
   font-size: 13px;
 }
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.admin-metrics-group {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--dp-panel);
+}
+.admin-metrics-group h2 { margin: 0; font-size: 15px; color: var(--ink); }
+.admin-metrics-group dl { margin: 10px 0 0; }
+.admin-metrics-group dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.admin-metrics-group dt, .admin-metrics-group p { color: var(--muted); font-size: 13px; }
+.admin-metrics-group dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.admin-metrics-group p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; }
