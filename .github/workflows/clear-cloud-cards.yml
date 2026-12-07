@@ -1,0 +1,46 @@
+name: Clear production cloud cards
+on: workflow_dispatch
+permissions: {}
+concurrency: 17design-production
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    env:
+      SSH_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+    steps:
+      - name: Replace batch over production SSH
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          ssh -o BatchMode=yes ubuntu@49.235.121.231 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          exec 9>/tmp/17design-deploy.lock
+          flock -x 9
+          cd /home/ubuntu/17_design
+          sudo systemctl stop 17design
+          trap 'sudo systemctl start 17design' EXIT
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs'
+          import {createHash} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const file = 'data/auth.json'
+          const raw = fs.readFileSync(file)
+          const store = JSON.parse(raw)
+          const old = store.cloudCards || []
+          assert.ok(Array.isArray(old))
+          const next = { ...store, cloudCards: [], retiredCloudCardHashes: [...new Set([...(store.retiredCloudCardHashes || []), ...old.map(card => card.hash)])] }
+          fs.writeFileSync(file+'.before-card-clear-'+Date.now(), raw, { flag: 'wx', mode: 0o600 })
+          const temp = file+'.clear-'+process.pid
+          fs.writeFileSync(temp, JSON.stringify(next), { flag: 'wx', mode: 0o600 })
+          fs.renameSync(temp, file)
+          const saved = JSON.parse(fs.readFileSync(file))
+          assert.deepEqual(saved.users, store.users)
+          assert.equal(saved.cloudCards.length, 0)
+          console.log('Verified: removed '+old.length+' active card records; card list empty; user balances unchanged.')
+          NODE
+          REMOTE
+          curl -fsS --retry 4 --retry-delay 2 https://17design.fun/api/health >/dev/null
