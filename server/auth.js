@@ -54,10 +54,15 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   }
   const storeFile = path.join(dataDir, 'auth.json')
   fs.mkdirSync(dataDir, { recursive: true })
-  let store = { users: [], codes: [], sessions: [] }
+  let store = { users: [], codes: [], sessions: [], cloudCards: [] }
   try { store = { ...store, ...JSON.parse(fs.readFileSync(storeFile, 'utf8')) } } catch { /* first run */ }
 
-  function save() { fs.writeFileSync(storeFile, JSON.stringify(store, null, 2), { mode: 0o600 }) }
+  function writeStore(value) {
+    const temporary = storeFile + '.tmp'
+    fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 })
+    fs.renameSync(temporary, storeFile)
+  }
+  function save() { writeStore(store) }
   let storeChanged = false
   for (const builtInUser of BUILTIN_USERS) {
     if (store.users.some((user) => user.email === builtInUser.email)) continue
@@ -104,7 +109,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     if (user && refreshDailyCredits(user)) save()
     return user ? { session, user } : null
   }
-  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), credits: user.credits, createdAt: user.createdAt } }
+  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), credits: user.credits + (user.permanentCredits || 0), permanentCredits: user.permanentCredits || 0, createdAt: user.createdAt } }
   function listUsers() {
     let changed = false
     for (const user of store.users) if (refreshDailyCredits(user)) changed = true
@@ -118,7 +123,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
       throw error
     }
   }
-  function spendCredits(userId, amount) {
+  function spendCredits(userId, amount, receipt = {}) {
     const user = store.users.find((item) => item.id === userId)
     if (!user) {
       const error = new Error('登录已过期，请重新登录')
@@ -126,21 +131,29 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
       throw error
     }
     refreshDailyCredits(user)
-    if (user.credits < amount) {
-      const error = new Error('积分不足，无法生成')
+    if (user.credits + (user.permanentCredits || 0) < amount) {
+      const error = new Error('积分不足，无法生成图片')
       error.status = 402
       throw error
     }
-    user.credits -= amount
+    const daily = Math.min(user.credits, amount)
+    const permanent = amount - daily
+    Object.assign(receipt, { day: currentCreditDay(), permanent })
+    user.credits -= daily
+    user.permanentCredits = (user.permanentCredits || 0) - permanent
     save()
     return publicUser(user)
   }
-  function refundCredits(userId, amount) {
+  function refundCredits(userId, amount, receipt, previouslyRefunded = 0) {
     const user = store.users.find((item) => item.id === userId)
     if (!user) return null
     refreshDailyCredits(user)
     if (amount) {
-      user.credits = Math.min(dailyCreditLimit(user.email), user.credits + amount)
+      const permanent = Math.min(amount, Math.max(0, (receipt?.permanent || 0) - previouslyRefunded))
+      user.permanentCredits = (user.permanentCredits || 0) + permanent
+      if (!receipt || receipt.day === currentCreditDay()) {
+        user.credits = Math.min(dailyCreditLimit(user.email), user.credits + amount - permanent)
+      }
       save()
     }
     return publicUser(user)
@@ -302,6 +315,63 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     req.user = publicUser(auth.user)
     next()
   }
+
+  const creditsPerCloudPoint = 2
+  const normalizeCard = (value) => typeof value === 'string' ? value.trim().toUpperCase() : ''
+  const validCard = (code) => /^[A-Z0-9_-]{8,128}$/.test(code)
+  const cardDetails = ({ cloudPoints }) => ({ cloudPoints, credits: cloudPoints * creditsPerCloudPoint })
+
+  function cardRequest(req, res, redeem) {
+    const code = normalizeCard(req.body?.code)
+    const card = validCard(code) && store.cloudCards.find((item) => item.hash === tokenHash(code))
+    if (!card) return res.status(404).json({ error: '卡密无效' })
+    if (card.redeemedAt) return res.status(409).json({ error: '此卡密已兑换' })
+    const details = cardDetails(card)
+    if (!redeem) return res.json(details)
+    if (req.body?.expectedCredits !== details.credits) return res.status(409).json({ error: '兑换比例已变更，请重新查询后确认' })
+    const user = store.users.find((item) => item.id === req.user.id)
+    const updatedUser = { ...user, permanentCredits: (user.permanentCredits || 0) + details.credits }
+    const updatedCard = { ...card, redeemedAt: new Date().toISOString(), redeemedBy: user.id, credited: details.credits }
+    const updatedStore = {
+      ...store,
+      users: store.users.map((item) => item === user ? updatedUser : item),
+      cloudCards: store.cloudCards.map((item) => item === card ? updatedCard : item),
+    }
+    writeStore(updatedStore)
+    store = updatedStore
+    return res.json({ ...details, user: publicUser(updatedUser) })
+  }
+
+  app.post('/api/auth/cloud-cards/preview', requireAuth, (req, res) => cardRequest(req, res, false))
+  app.post('/api/auth/cloud-cards/redeem', requireAuth, (req, res) => cardRequest(req, res, true))
+  app.post('/api/admin/cloud-cards', requireAdmin, (req, res) => {
+    res.json({ cards: store.cloudCards.map(({ hash, suffix, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
+      id: hash, suffix, redeemedAt, credited, cloudPoints,
+      account: store.users.find((user) => user.id === redeemedBy)?.email,
+    })) })
+  })
+  app.post('/api/admin/cloud-cards/import', requireAdmin, (req, res) => {
+    const demo = req.body?.generateDemo === true
+    const input = demo ? Array.from({ length: 20 }, () => ({
+      code: 'CLOUD-' + randomBytes(16).toString('hex').toUpperCase(), cloudPoints: 50,
+    })) : req.body?.cards
+    if (!Array.isArray(input) || !input.length || input.length > 1000) return res.status(400).json({ error: '每批须有 1 至 1000 张卡' })
+    const known = new Set(store.cloudCards.map((card) => card.hash))
+    const added = []
+    for (const item of input) {
+      const code = normalizeCard(item?.code)
+      const cloudPoints = item?.cloudPoints
+      if (!validCard(code) || !Number.isSafeInteger(cloudPoints) || cloudPoints < 1 || cloudPoints > 1000000) return res.status(400).json({ error: '存在无效卡密或面额' })
+      const hash = tokenHash(code)
+      if (known.has(hash)) return res.status(409).json({ error: '卡密重复，整批未导入' })
+      known.add(hash)
+      added.push({ hash, suffix: code.slice(-6), cloudPoints })
+    }
+    const updatedStore = { ...store, cloudCards: [...store.cloudCards, ...added] }
+    writeStore(updatedStore)
+    store = updatedStore
+    res.json({ count: added.length, ...(demo ? { generated: input } : {}) })
+  })
 
   return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits }
 }

@@ -391,7 +391,7 @@ function refundFailedVideo(task) {
   const current = videoTasks.get(task.id)
   if (!current?.chargedCredits || current.refunded) return Boolean(current?.refunded)
   current.refunded = true
-  if (videoCreditDay(current.createdAt) === videoCreditDay(Date.now())) refundCredits(current.userId, current.chargedCredits)
+  if (current.creditReceipt || videoCreditDay(current.createdAt) === videoCreditDay(Date.now())) refundCredits(current.userId, current.chargedCredits, current.creditReceipt)
   return true
 }
 
@@ -565,7 +565,7 @@ async function refundWaterfallCredits(taskId, amount) {
   const refundable = Math.min(amount, remaining)
   if (!refundable) return null
   const updated = updateWaterfallTask(taskId, (current) => ({ ...current, refundedCredits: (current.refundedCredits || 0) + refundable }))
-  return updated?.userId ? refundCredits(updated.userId, refundable) : null
+  return updated?.userId ? refundCredits(updated.userId, refundable, task.creditReceipt, task.refundedCredits || 0) : null
 }
 
 function waterfallCreditCostPerImage(task) {
@@ -1741,8 +1741,9 @@ function beginFestivalPosterImageGeneration(taskId, plans) {
   const task = festivalPosterTasks.find((item) => item.id === taskId)
   if (!task) throw new Error('节日海报任务不存在')
   const chargedCredits = imageCreditCost(FESTIVAL_PRIMARY_IMAGE_MODEL, 2)
-  const chargedUser = spendCredits(task.userId, chargedCredits)
-  const updated = updateFestivalPosterTask(task.id, { status: 'running', phase: 'generating', message: '正在生成两套海报并叠加品牌蒙版', plans, chargedCredits, error: '', result: null })
+  const creditReceipt = {}
+  const chargedUser = spendCredits(task.userId, chargedCredits, creditReceipt)
+  const updated = updateFestivalPosterTask(task.id, { status: 'running', phase: 'generating', message: '正在生成两套海报并叠加品牌蒙版', plans, chargedCredits, creditReceipt, error: '', result: null })
   setImmediate(() => { void runFestivalPosterImageTask(task.id) })
   return { task: updated, user: chargedUser }
 }
@@ -1799,7 +1800,7 @@ async function runFestivalPosterImageTask(taskId) {
     }
     updateFestivalPosterTask(taskId, { status: 'succeeded', phase: 'completed', message: '两套海报已完成', result, completedAt: new Date().toISOString() })
   } catch (error) {
-    if (task.chargedCredits) refundCredits(task.userId, task.chargedCredits)
+    if (task.chargedCredits) refundCredits(task.userId, task.chargedCredits, task.creditReceipt)
     updateFestivalPosterTask(taskId, { status: 'failed', phase: 'failed', error: festivalPosterErrorMessage(error), completedAt: new Date().toISOString() })
   }
 }
@@ -1924,6 +1925,7 @@ app.post('/api/compliance/uploads', async (req, res, next) => {
 app.post('/api/image', requireAuth, imageSkillMiddleware, knowledgeMiddleware('image'), async (req, res, next) => {
   let chargedUser = null
   let creditCost = 0
+  const creditReceipt = {}
   try {
     const { prompt: originalImagePrompt, images = [], aspectRatio = DEFAULT_IMAGE_ASPECT_RATIO, model, resolution, quality = DEFAULT_IMAGE_QUALITY, removeBackground = false, backgroundColor = '#ff00ff' } = req.body
     const prompt = req.localSkillRules ? skillLibrary.prompt(req.localSkillRules, originalImagePrompt, 'image') : originalImagePrompt
@@ -1940,7 +1942,7 @@ app.post('/api/image', requireAuth, imageSkillMiddleware, knowledgeMiddleware('i
       if (error) return res.status(400).json({ error })
     }
     creditCost = imageCreditCost(settings.model)
-    chargedUser = spendCredits(req.user.id, creditCost)
+    chargedUser = spendCredits(req.user.id, creditCost, creditReceipt)
     const upstreamImages = await Promise.all(images.map(waterfallReferenceForUpstream))
     const resolvedAspectRatio = supportsImageRatio(settings.model, settings.resolution, aspectRatio) ? aspectRatio : DEFAULT_IMAGE_ASPECT_RATIO
     const data = await generateImage({
@@ -1973,7 +1975,7 @@ app.post('/api/image', requireAuth, imageSkillMiddleware, knowledgeMiddleware('i
     if (req.body.__knowledge) knowledge.finish(req.body.__knowledge.id, { status: 'succeeded', taskId: directImageRecords[0].id, model: settings.model })
     res.json({ id: upstreamId(data), status, aspectRatio: resolvedAspectRatio, model: settings.model, resolution: settings.resolution, quality: settings.quality, removeBackground: Boolean(removeBackground), urls: localImages.map((image) => image.url), user: chargedUser })
   } catch (error) {
-    if (chargedUser) refundCredits(req.user.id, creditCost)
+    if (chargedUser) refundCredits(req.user.id, creditCost, creditReceipt)
     if (req.body.__knowledge) knowledge.finish(req.body.__knowledge.id, { status: 'failed', error: error.message })
     next(error)
   }
@@ -1990,6 +1992,7 @@ app.post('/api/video/references', requireAuth, async (req, res, next) => {
 
 app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
   let chargedCredits = 0
+  const creditReceipt = {}
   try {
     prepareGenerationSkill(req, 'video')
     const { model, prompt: originalVideoPrompt, durationSeconds, resolution, aspectRatio, referenceMode = 'text', imageUrl, firstFrameImageUrl, lastFrameImageUrl, referenceImageUrls = [], referenceVideoUrls = [], omniReferenceTaskType } = req.body || {}
@@ -2004,7 +2007,7 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length > 9) return res.status(400).json({ error: 'MiniMax H3 最多支持 9 张参考图' })
       if (referenceVideoUrls.length) return res.status(400).json({ error: 'MiniMax H3 接口只支持图片参考，不支持视频参考' })
       if (referenceMode === 'image' && !imageUrl) return res.status(400).json({ error: '请添加一张首帧图片' })
-      const chargedUser = spendCredits(req.user.id, seconds)
+      const chargedUser = spendCredits(req.user.id, seconds, creditReceipt)
       chargedCredits = seconds
       const generated = await requestUpstream('/v1/api/generate', {
         model: 'minimax-h3',
@@ -2020,9 +2023,9 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       const id = upstreamId(generated)
       if (!id) throw new Error(upstreamError(generated) || 'MiniMax H3 未返回任务 ID')
       const status = minimaxVideoState(generated).status
-      const record = { id, userId: req.user.id, provider: 'minimax', skillSnapshot: req.skillSnapshot, prompt: String(req.skillUserPrompt || prompt).trim().slice(0, 30_000), model, resolution, durationSeconds: seconds, chargedCredits, aspectRatio, referenceMode, referenceImages: referenceMode === 'image' ? [imageUrl] : referenceImageUrls, referenceVideos: [], status, ...minimaxVideoState(generated), createdAt: Date.now() }
+      const record = { id, userId: req.user.id, provider: 'minimax', skillSnapshot: req.skillSnapshot, prompt: String(req.skillUserPrompt || prompt).trim().slice(0, 30_000), model, resolution, durationSeconds: seconds, chargedCredits, creditReceipt, aspectRatio, referenceMode, referenceImages: referenceMode === 'image' ? [imageUrl] : referenceImageUrls, referenceVideos: [], status, ...minimaxVideoState(generated), createdAt: Date.now() }
       videoTasks.set(record.id, record); saveVideoTasks()
-      if (status === 'FAILED') { record.refunded = true; refundCredits(req.user.id, chargedCredits); saveVideoTasks() }
+      if (status === 'FAILED') { record.refunded = true; refundCredits(req.user.id, chargedCredits, creditReceipt); saveVideoTasks() }
       chargedCredits = 0
       return res.status(status === 'COMPLETED' ? 200 : 202).json({ taskId: record.id, status: record.status, videoUrl: record.videoUrl, error: record.error, user: refundCredits(req.user.id, 0) || chargedUser })
     }
@@ -2081,15 +2084,15 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       billableSeconds = Math.ceil(Number(metadata.format?.duration))
     }
     if (!Number.isInteger(billableSeconds) || billableSeconds < 1 || billableSeconds > modelInfo.maximum) throw Object.assign(new Error('请指定可计费的有效视频时长'), { status: 400 })
-    const chargedUser = spendCredits(req.user.id, billableSeconds * 2)
+    const chargedUser = spendCredits(req.user.id, billableSeconds * 2, creditReceipt)
     chargedCredits = billableSeconds * 2
     const created = await vibbitApi('/tasks', { method: 'POST', body: JSON.stringify({ task_type: 'SEEDANCE_VIDEO_GENERATION', input_info: { input: JSON.stringify(input) } }) })
     if (!created.task_id) throw new Error('Seedance 未返回任务 ID')
-    videoTasks.set(created.task_id, { id: created.task_id, userId: req.user.id, skillSnapshot: req.skillSnapshot, prompt: req.skillUserPrompt || input.prompt, model, resolution, durationSeconds: input.duration_seconds, chargedCredits, aspectRatio: input.aspect_ratio, referenceMode, referenceImages: referenceMode === 'image' ? [imageUrl] : referenceMode === 'frames' ? [firstFrameImageUrl, lastFrameImageUrl].filter(Boolean) : referenceImageUrls, referenceVideos: referenceVideoUrls, status: 'PENDING', createdAt: Date.now() })
+    videoTasks.set(created.task_id, { id: created.task_id, userId: req.user.id, skillSnapshot: req.skillSnapshot, prompt: req.skillUserPrompt || input.prompt, model, resolution, durationSeconds: input.duration_seconds, chargedCredits, creditReceipt, aspectRatio: input.aspect_ratio, referenceMode, referenceImages: referenceMode === 'image' ? [imageUrl] : referenceMode === 'frames' ? [firstFrameImageUrl, lastFrameImageUrl].filter(Boolean) : referenceImageUrls, referenceVideos: referenceVideoUrls, status: 'PENDING', createdAt: Date.now() })
     saveVideoTasks()
     chargedCredits = 0
     res.status(202).json({ taskId: created.task_id, status: 'PENDING', user: chargedUser })
-  } catch (error) { if (chargedCredits) refundCredits(req.user.id, chargedCredits); next(error) }
+  } catch (error) { if (chargedCredits) refundCredits(req.user.id, chargedCredits, creditReceipt); next(error) }
 })
 
 app.get('/api/video/tasks', requireAuth, (req, res) => {
@@ -2194,7 +2197,8 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     const referenceImages = await Promise.all(images.map((source, index) => persistWaterfallReference(source, id, index, req.user.id)))
     const creditCostPerImage = imageCreditCost(settings.model)
     const chargedCredits = imageCreditCost(settings.model, requestedCount)
-    const chargedUser = spendCredits(req.user.id, chargedCredits)
+    const creditReceipt = {}
+    const chargedUser = spendCredits(req.user.id, chargedCredits, creditReceipt)
     const task = {
       id,
       userId: req.user.id,
@@ -2221,6 +2225,7 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
       updatedAt: now,
       completedAt: null,
       chargedCredits,
+      creditReceipt,
       creditCostPerImage,
       refundedCredits: 0,
       refundedCount: 0,

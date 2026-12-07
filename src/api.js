@@ -358,3 +358,8 @@ export async function readWeeklyReports(signal) {
 }
 
 export const createWeeklyReport = () => post('/api/admin/weekly-reports', {})
+
+export const previewCloudCard = (code) => post('/api/auth/cloud-cards/preview', { code })
+export const redeemCloudCard = (code, expectedCredits) => post('/api/auth/cloud-cards/redeem', { code, expectedCredits })
+export const getCloudCards = () => post('/api/admin/cloud-cards', {})
+export const importCloudCards = (payload) => post('/api/admin/cloud-cards/import', payload)

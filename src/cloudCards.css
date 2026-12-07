@@ -1,0 +1,17 @@
+.cloud-card-dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--dp-border); border-radius: 16px; background: var(--dp-panel, Canvas); color: var(--ink, CanvasText); }
+.cloud-card-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.cloud-card-admin { margin-block: 20px; }
+.cloud-card-form, .cloud-card-form label { display: grid; gap: 8px; }
+.cloud-card-form input, .cloud-card-form textarea { width: 100%; padding: 10px; border: 1px solid currentColor; border-radius: 8px; background: var(--dp-panel, Canvas); color: inherit; }
+.cloud-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cloud-card-actions button { padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; }
+.cloud-card-actions button:disabled { opacity: .5; }
+.cloud-card-table { overflow-x: auto; margin-top: 12px; }
+.cloud-card-table table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; }
+.cloud-card-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--dp-border); }
+.account-credit-row { position: relative; }
+.account-credit-row .account { padding-inline-end: 76px; }
+.account-credit-row .account b { min-width: 0; overflow: hidden; display: block; text-overflow: ellipsis; white-space: nowrap; }
+.account-credit-row .account small { display: block; margin-top: 2px; }
+.account-redeem { position: absolute; inset-inline-end: 7px; bottom: 4px; padding: 3px 7px; border: 1px solid currentColor; border-radius: 6px; background: var(--dp-panel); color: var(--accent); font-size: var(--dp-typography-label); white-space: nowrap; }
+.account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .1); }
