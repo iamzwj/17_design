@@ -12,7 +12,24 @@
 .account-credit-row { position: relative; }
 .account-credit-row .account b { min-width: 0; overflow: hidden; display: block; text-overflow: ellipsis; white-space: nowrap; }
 .account-credit-row .account small { display: block; margin-top: 2px; opacity: 0; }
-.account-credit-inline { position: absolute; inset-inline-start: 49px; bottom: 3px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; pointer-events: none; }
+.account-credit-inline { position: absolute; inset-inline-start: 49px; bottom: 3px; display: flex; align-items: center; gap: 7px; white-space: nowrap; pointer-events: none; }
 .account-credit-inline small { color: var(--accent); font-size: var(--dp-typography-label); font-weight: 600; letter-spacing: .02em; }
-.account-redeem { padding: 1px 3px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); font-size: 10px; cursor: pointer; pointer-events: auto; }
-.account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .1); text-decoration: underline; }
+.account-redeem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 1px solid rgb(var(--theme-blue-rgb) / .55);
+  border-radius: 5px;
+  background: rgb(var(--theme-blue-rgb) / .16);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .26); border-color: var(--accent); }
+.account-redeem:active { background: rgb(var(--theme-blue-rgb) / .36); }
+.account-redeem:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
