@@ -141,7 +141,7 @@ function uniformExample(season, polo, generic, color, gender) {
 }
 
 const isVankeLong = id => id === 'vanke-long' || id === 'vanke-long-half'
-const uniformVersion = id => isVankeLong(id) ? 4 : 3
+const uniformVersion = id => id.startsWith('vanke-') ? 5 : 3
 
 async function reviewVankePlacket(url, half) {
   const image = await loadImage(url)
@@ -241,7 +241,7 @@ async function generate(season, owner = loadedKey, retry) {
       images.push(await fileToDataUrl(await response.blob()))
     }
     const accessory = isVanke
-      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。沿用模板的丸子发髻、黑色发网、黄绿色头花和浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。`
+      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。沿用模板的丸子发髻、黑色发网、黄绿色头花和浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
       : polo
       ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '59%、纵向 25%'}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
@@ -256,7 +256,7 @@ async function generate(season, owner = loadedKey, retry) {
       : season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
-    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸，位置和大小对照示意图。' : '领口、配饰及品牌标识对照示意图。'}`
+    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。'}`
     const result = await createConversationImageTask({
       prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
@@ -329,8 +329,8 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   if (poloLogo) {
     const badges = poloLogo === vankeNameplate
       ? [
-          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.413 : 0.265, width: half ? 0.093 : 0.057 },
-          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.397 : 0.25, width: half ? 0.12 : 0.075 },
+          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.65 : 0.264, width: half ? 0.093 : 0.057 },
+          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.63 : 0.251, width: half ? 0.12 : 0.075 },
         ]
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
     const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=5' : ''}`)))
