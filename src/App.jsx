@@ -681,8 +681,8 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
       <div className="sidebar-bottom" onMouseEnter={keepAccountMenuOpen} onMouseLeave={scheduleAccountMenuClose}>
         {user && accountExpanded && <div className="account-dropdown" onMouseEnter={keepAccountMenuOpen}>
           <div className="account-menu-email"><Icon name="mail" size={15}/><span>{user.email}{user.identity && <small> · {ACCOUNT_IDENTITY_LABELS[user.identity]}</small>}</span></div>
-          <button type="button" onClick={openRedemption}><Icon name="spark" size={16}/><span>云朵兑换积分</span></button>
           <div className="account-credit-summary"><Icon name="spark" size={16}/><span>当前积分</span><b>{user.credits ?? 100}</b></div>
+          <button type="button" onClick={openRedemption}><Icon name="spark" size={16}/><span>云朵兑换积分</span></button>
           <button onClick={() => { onOpenArchive(); setAccountExpanded(false); onClose() }}><Icon name="database" size={16}/><span>已归档对话</span><Icon name="chevron" size={14}/></button>
           {user.email.toLowerCase() === 'zhangwj159@onewo.com' && <button onClick={() => { onOpenAdmin(); setAccountExpanded(false); onClose() }}><Icon name="gear" size={16}/><span>后台管理</span><Icon name="chevron" size={14}/></button>}
           {user.email.toLowerCase() === 'zhangwj159@onewo.com' && <button onClick={() => { onOpenWeeklyReports(); setAccountExpanded(false); onClose() }}><Icon name="book" size={16}/><span>版本迭代</span><Icon name="chevron" size={14}/></button>}
@@ -708,7 +708,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             setConfirmLogout(value => !value)
           }}><Icon name="logout" size={16}/><span>退出登录</span><Icon name="chevron" size={14}/></button>
         </div>}
-        {user ? <div className="account-credit-row"><button className="account" onMouseEnter={keepAccountMenuOpen} onClick={() => { keepAccountMenuOpen(); setAccountExpanded((value) => !value) }}><span>{user.email.slice(0, 2).toUpperCase()}</span><b>{user.email.split('@')[0]}<small>积分 {user.credits ?? 100}</small></b></button><button className="account-redeem" type="button" onClick={openRedemption}>兑换积分</button></div> : <button className="guest-account" onClick={onLogin}><Icon name="lock" size={16}/><span>登录以使用 AI 功能</span></button>}
+        {user ? <div className="account-credit-row"><button className="account" onMouseEnter={keepAccountMenuOpen} onClick={() => { keepAccountMenuOpen(); setAccountExpanded((value) => !value) }}><span>{user.email.slice(0, 2).toUpperCase()}</span><b>{user.email.split('@')[0]}<small>积分 {user.credits ?? 100}</small></b></button><div className="account-credit-inline"><small aria-hidden="true">积分 {user.credits ?? 100}</small><button className="account-redeem" type="button" onClick={openRedemption}>兑换积分</button></div></div> : <button className="guest-account" onClick={onLogin}><Icon name="lock" size={16}/><span>登录以使用 AI 功能</span></button>}
       </div>
     </aside>
   </>

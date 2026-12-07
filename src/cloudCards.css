@@ -1,4 +1,4 @@
-.cloud-card-dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--dp-border); border-radius: 16px; background: var(--dp-panel, Canvas); color: var(--ink, CanvasText); }
+.cloud-card-dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--dp-border); border-radius: 16px; background: var(--dp-panel-solid, Canvas); color: var(--ink, CanvasText); }
 .cloud-card-dialog::backdrop { background: rgb(0 0 0 / .55); }
 .cloud-card-admin { margin-block: 20px; }
 .cloud-card-form, .cloud-card-form label { display: grid; gap: 8px; }
@@ -10,8 +10,9 @@
 .cloud-card-table table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; }
 .cloud-card-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--dp-border); }
 .account-credit-row { position: relative; }
-.account-credit-row .account { padding-inline-end: 76px; }
 .account-credit-row .account b { min-width: 0; overflow: hidden; display: block; text-overflow: ellipsis; white-space: nowrap; }
-.account-credit-row .account small { display: block; margin-top: 2px; }
-.account-redeem { position: absolute; inset-inline-end: 7px; bottom: 4px; padding: 3px 7px; border: 1px solid currentColor; border-radius: 6px; background: var(--dp-panel); color: var(--accent); font-size: var(--dp-typography-label); white-space: nowrap; }
-.account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .1); }
+.account-credit-row .account small { display: block; margin-top: 2px; opacity: 0; }
+.account-credit-inline { position: absolute; inset-inline-start: 49px; bottom: 3px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; pointer-events: none; }
+.account-credit-inline small { color: var(--accent); font-size: var(--dp-typography-label); font-weight: 600; letter-spacing: .02em; }
+.account-redeem { padding: 1px 3px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); font-size: 10px; cursor: pointer; pointer-events: auto; }
+.account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .1); text-decoration: underline; }
