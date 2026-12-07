@@ -131,17 +131,24 @@ export function CloudCardAdmin() {
   }
 
   return <section className="cloud-card-admin">
-    <header className="cloud-card-list-heading"><h2>卡密管理</h2><label><input type="checkbox" checked={unusedOnly} onChange={(event) => setUnusedOnly(event.target.checked)}/> 未使用</label></header>
-    <form className="cloud-card-form" onSubmit={importRows}>
-      <label>卡密表格<input ref={input} type="file" accept=".xlsx,.xls,.csv" disabled={busy || reading} onChange={readSpreadsheet}/></label>
-      {reading && <p role="status">正在读取表格…</p>}
-      {spreadsheet && <p role="status">{spreadsheet.name} · {spreadsheet.cards.length} 张卡 · 面额 {Math.min(...spreadsheet.cards.map((card) => card.cloudPoints))}–{Math.max(...spreadsheet.cards.map((card) => card.cloudPoints))} 云朵积分</p>}
+    <form className="cloud-card-import-bar" onSubmit={importRows}>
+      <input ref={input} type="file" accept=".xlsx,.xls,.csv" hidden onChange={readSpreadsheet}/>
       <div className="cloud-card-actions">
-        <button disabled={busy || reading || !spreadsheet} type="submit">导入表格</button>
+        <button className="cloud-card-pick" type="button" disabled={busy || reading} onClick={() => input.current?.click()}>{spreadsheet ? '更换表格' : '选择卡密表格'}</button>
+        <span className="cloud-card-file" role="status">{reading ? '正在读取…' : spreadsheet ? `${spreadsheet.name} · ${spreadsheet.cards.length} 张卡` : 'Excel 或 CSV'}</span>
+      </div>
+      <div className="cloud-card-actions">
+        <button disabled={busy || reading || !spreadsheet} type="submit">导入</button>
         <button disabled={busy || reading || !spreadsheet} type="submit" value="replace">清空旧卡并导入</button>
-        <button disabled={busy || reading} type="button" onClick={() => void run()}>刷新状态</button>
       </div>
     </form>
+    <header className="cloud-card-list-heading">
+      <strong>卡密列表 <small>{visibleCards.length} 张</small></strong>
+      <div className="cloud-card-actions">
+        <label><input type="checkbox" checked={unusedOnly} onChange={(event) => setUnusedOnly(event.target.checked)}/> 未使用</label>
+        <button disabled={busy || reading} type="button" onClick={() => void run()}>刷新</button>
+      </div>
+    </header>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="cloud-card-table" role="region" aria-label="卡密列表" tabIndex={0}><table>

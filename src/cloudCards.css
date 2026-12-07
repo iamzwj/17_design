@@ -35,7 +35,7 @@
   .cloud-card-footer { align-items: stretch; flex-direction: column; gap: 10px; }
   .cloud-card-footer .cloud-card-actions { justify-content: flex-end; }
 }
-.cloud-card-admin { margin-block: 20px; }
+.cloud-card-admin { margin: 0; }
 .cloud-card-form, .cloud-card-form label { display: grid; gap: 8px; }
 .cloud-card-form input, .cloud-card-form textarea { width: 100%; padding: 10px; border: 1px solid currentColor; border-radius: 8px; background: var(--dp-panel, Canvas); color: inherit; }
 .cloud-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -74,7 +74,7 @@
 
 .cloud-card-table { max-height: min(52vh, 440px); overflow: auto; overscroll-behavior: contain; }
 .cloud-card-table th { position: sticky; top: 0; z-index: 1; background: var(--dp-panel-solid, Canvas); }
-.cloud-card-table :is(th, td) { padding: 4px 8px; font-size: 13px; }
+.cloud-card-table :is(th, td) { padding: 4px 14px; font-size: 13px; }
 .cloud-card-identifier { display: inline-flex; align-items: center; gap: 6px; }
 .cloud-card-identifier button { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; }
 .cloud-card-identifier button:hover:not(:disabled) { background: rgb(var(--theme-blue-rgb) / .16); }
@@ -82,3 +82,36 @@
 
 .cloud-card-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cloud-card-list-heading label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.cloud-card-import-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; background:var(--dp-panel-solid); border:1px solid color-mix(in srgb,currentColor 15%,transparent); border-radius:12px; }
+.cloud-card-admin .cloud-card-actions { align-items:center; }
+.cloud-card-admin .cloud-card-actions .cloud-card-pick { background:rgb(var(--theme-blue-rgb) / .14); color:var(--accent); }
+.cloud-card-file,.cloud-card-list-heading small { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.cloud-card-list-heading { margin-top:16px; font-size:13px; flex-wrap:wrap; }
+.cloud-card-table { border:1px solid color-mix(in srgb,currentColor 15%,transparent); border-radius:8px; }
+
+.cloud-card-admin .cloud-card-actions button:disabled { cursor: default; }
+
+.admin-workspace:has(.cloud-card-admin) .admin-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.cloud-card-admin {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.cloud-card-admin > :not(.cloud-card-table) { flex-shrink: 0; }
+.cloud-card-admin .cloud-card-table {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.cloud-card-admin .cloud-card-actions button {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
