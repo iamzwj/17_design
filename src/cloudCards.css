@@ -71,3 +71,14 @@
 .account-redeem:hover { background: rgb(var(--theme-blue-rgb) / .26); border-color: var(--accent); }
 .account-redeem:active { background: rgb(var(--theme-blue-rgb) / .36); }
 .account-redeem:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.cloud-card-table { max-height: min(52vh, 440px); overflow: auto; overscroll-behavior: contain; }
+.cloud-card-table th { position: sticky; top: 0; z-index: 1; background: var(--dp-panel-solid, Canvas); }
+.cloud-card-table :is(th, td) { padding: 4px 8px; font-size: 13px; }
+.cloud-card-identifier { display: inline-flex; align-items: center; gap: 6px; }
+.cloud-card-identifier button { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; }
+.cloud-card-identifier button:hover:not(:disabled) { background: rgb(var(--theme-blue-rgb) / .16); }
+.cloud-card-identifier button:disabled { opacity: .4; cursor: default; }
+
+.cloud-card-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cloud-card-list-heading label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

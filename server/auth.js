@@ -346,18 +346,23 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   app.post('/api/auth/cloud-cards/preview', requireAuth, (req, res) => cardRequest(req, res, false))
   app.post('/api/auth/cloud-cards/redeem', requireAuth, (req, res) => cardRequest(req, res, true))
   app.post('/api/admin/cloud-cards', requireAdmin, (req, res) => {
-    res.json({ cards: store.cloudCards.map(({ hash, suffix, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
-      id: hash, suffix, redeemedAt, credited, cloudPoints,
+    res.json({ cards: store.cloudCards.map(({ hash, suffix, masked, code, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
+      id: hash, suffix, masked, canCopy: Boolean(code), redeemedAt, credited, cloudPoints,
       account: store.users.find((user) => user.id === redeemedBy)?.email,
     })) })
   })
+  app.post('/api/admin/cloud-cards/copy', requireAdmin, (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const card = store.cloudCards.find(({ hash }) => hash === req.body?.id)
+    if (!card?.code) return res.status(404).json({ error: '此卡没有保存完整卡密' })
+    res.json({ code: card.code })
+  })
   app.post('/api/admin/cloud-cards/import', requireAdmin, (req, res) => {
-    const demo = req.body?.generateDemo === true
-    const input = demo ? Array.from({ length: 20 }, () => ({
-      code: 'CLOUD-' + randomBytes(16).toString('hex').toUpperCase(), cloudPoints: 50,
-    })) : req.body?.cards
+    const replace = req.body?.replace === true
+    const input = req.body?.cards
     if (!Array.isArray(input) || !input.length || input.length > 1000) return res.status(400).json({ error: '每批须有 1 至 1000 张卡' })
-    const known = new Set(store.cloudCards.map((card) => card.hash))
+    const known = new Set([...store.cloudCards.map((card) => card.hash), ...(store.retiredCloudCardHashes || [])])
+    const retiredHashes = replace ? [...known] : null
     const added = []
     for (const item of input) {
       const code = normalizeCard(item?.code)
@@ -366,12 +371,16 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
       const hash = tokenHash(code)
       if (known.has(hash)) return res.status(409).json({ error: '卡密重复，整批未导入' })
       known.add(hash)
-      added.push({ hash, suffix: code.slice(-6), cloudPoints })
+      added.push({ hash, code, masked: code.length >= 10 ? code.slice(0, 5) + '***' + code.slice(-4) : '***' + code.slice(-4), suffix: code.slice(-6), cloudPoints })
     }
-    const updatedStore = { ...store, cloudCards: [...store.cloudCards, ...added] }
+    const updatedStore = {
+      ...store,
+      cloudCards: replace ? added : [...store.cloudCards, ...added],
+      ...(replace ? { retiredCloudCardHashes: retiredHashes } : {}),
+    }
     writeStore(updatedStore)
     store = updatedStore
-    res.json({ count: added.length, ...(demo ? { generated: input } : {}) })
+    res.json({ count: added.length, replaced: replace })
   })
 
   return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits }

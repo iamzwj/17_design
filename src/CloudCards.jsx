@@ -1,5 +1,6 @@
+import { Icon } from './icons.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { getCloudCards, importCloudCards, previewCloudCard, redeemCloudCard } from './api.js'
+import { getCloudCardCode, getCloudCards, importCloudCards, previewCloudCard, redeemCloudCard } from './api.js'
 import './cloudCards.css'
 
 export function CloudCardRedemption({ onClose, onUserUpdate }) {
@@ -59,12 +60,15 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
 
 export function CloudCardAdmin() {
   const [cards, setCards] = useState([])
-  const [input, setInput] = useState('')
-  const [generated, setGenerated] = useState([])
+  const [unusedOnly, setUnusedOnly] = useState(false)
+  const visibleCards = unusedOnly ? cards.filter((card) => !card.redeemedAt) : cards
+  const input = useRef(null)
+  const [spreadsheet, setSpreadsheet] = useState(null)
+  const [reading, setReading] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  async function refresh() { setCards((await getCloudCards()).cards) }
+  async function refresh() { setCards((await getCloudCards()).cards.sort((a, b) => (b.redeemedAt || '').localeCompare(a.redeemedAt || ''))) }
   useEffect(() => { refresh().catch((err) => setError(err.message)) }, [])
   async function run(payload) {
     setBusy(true)
@@ -73,56 +77,82 @@ export function CloudCardAdmin() {
     try {
       if (payload) {
         const result = await importCloudCards(payload)
-        if (result.generated) setGenerated(result.generated)
-        else setInput('')
-        setNotice(`已保存 ${result.count} 张卡密，可以查询兑换。`)
+        setSpreadsheet(null)
+        if (input.current) input.current.value = ''
+        setNotice(`${result.replaced ? '已清空旧卡并保存' : '已保存'} ${result.count} 张卡密，可以查询兑换。`)
       }
       await refresh()
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
+  async function readSpreadsheet(event) {
+    const file = event.target.files?.[0]
+    setSpreadsheet(null)
+    setNotice('')
+    setError('')
+    if (!file) return
+    setReading(true)
+    try {
+      if (file.size > 5 * 1024 * 1024 || !/\.(xlsx|xls|csv)$/i.test(file.name)) {
+        throw new Error('请选择不超过 5 MB 的 Excel 或 CSV 表格。')
+      }
+      const XLSX = await import('xlsx')
+      const workbook = XLSX.read(await file.arrayBuffer(), { raw: true, sheetRows: 1002 })
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: '', blankrows: false })
+      const [header, ...body] = rows
+      const headings = (header || []).map((value) => String(value).trim())
+      const codeIndex = headings.indexOf('卡密')
+      const pointsIndex = headings.findIndex((value) => ['云朵积分', '云朵面额'].includes(value))
+      if (codeIndex < 0 || pointsIndex < 0) throw new Error('第一张工作表须有「卡密」和「云朵积分」两列。')
+      if (!body.length || body.length > 1000) throw new Error('每批须有 1 至 1000 张卡。')
+      const seen = new Set()
+      const imported = body.map((row, index) => {
+        const code = String(row[codeIndex] ?? '').trim().toUpperCase()
+        const cloudPoints = Number(row[pointsIndex])
+        if (!/^[A-Z0-9_-]{8,128}$/.test(code) || !Number.isSafeInteger(cloudPoints) || cloudPoints < 1 || cloudPoints > 1000000) {
+          throw new Error(`第 ${index + 2} 行的卡密或云朵面额有误。`)
+        }
+        if (seen.has(code)) throw new Error(`第 ${index + 2} 行的卡密重复。`)
+        seen.add(code)
+        return { code, cloudPoints }
+      })
+      setSpreadsheet({ name: file.name, cards: imported })
+    } catch (err) {
+      setError(err.message || '无法读取表格。')
+      if (input.current) input.current.value = ''
+    } finally { setReading(false) }
+  }
   function importRows(event) {
     event.preventDefault()
-    const rows = input.trim().split(/\r?\n/).map((line) => line.trim().split(/[,，\t]/))
-    if (rows[0]?.[0] === '卡密') rows.shift()
-    setNotice('')
-    if (!rows.length || rows.some(([code, points, ...extra]) => !code?.trim() || !points?.trim() || extra.length)) {
-      setError('导入未完成：每行须填写卡密和云朵面额，以逗号或制表符分隔。')
-      return
-    }
-    void run({ cards: rows.map(([code, points]) => ({ code, cloudPoints: Number(points) })) })
+    if (!spreadsheet || busy || reading) return
+    const replace = event.nativeEvent.submitter?.value === 'replace'
+    if (replace && !window.confirm(`清空全部旧卡密并导入 ${spreadsheet.cards.length} 张新卡？旧卡将不能再兑换，已到账的积分保留。`)) return
+    void run({ replace, cards: spreadsheet.cards })
   }
 
   return <section className="cloud-card-admin">
-    <h2>卡密管理</h2>
+    <header className="cloud-card-list-heading"><h2>卡密管理</h2><label><input type="checkbox" checked={unusedOnly} onChange={(event) => setUnusedOnly(event.target.checked)}/> 未使用</label></header>
     <form className="cloud-card-form" onSubmit={importRows}>
-      <label>批量导入卡密<textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="每行填写卡密,云朵面额"/></label>
+      <label>卡密表格<input ref={input} type="file" accept=".xlsx,.xls,.csv" disabled={busy || reading} onChange={readSpreadsheet}/></label>
+      {reading && <p role="status">正在读取表格…</p>}
+      {spreadsheet && <p role="status">{spreadsheet.name} · {spreadsheet.cards.length} 张卡 · 面额 {Math.min(...spreadsheet.cards.map((card) => card.cloudPoints))}–{Math.max(...spreadsheet.cards.map((card) => card.cloudPoints))} 云朵积分</p>}
       <div className="cloud-card-actions">
-        <button disabled={busy || !input.trim()} type="submit">导入</button>
-        <button disabled={busy} type="button" onClick={() => void run({ generateDemo: true })}>生成 20 张测试卡</button>
-        <button disabled={busy} type="button" onClick={() => void run()}>刷新状态</button>
+        <button disabled={busy || reading || !spreadsheet} type="submit">导入表格</button>
+        <button disabled={busy || reading || !spreadsheet} type="submit" value="replace">清空旧卡并导入</button>
+        <button disabled={busy || reading} type="button" onClick={() => void run()}>刷新状态</button>
       </div>
     </form>
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {generated.length > 0 && <div className="cloud-card-form">
-      <label>测试卡表（每张 50 云朵积分，完整卡密仅此次显示）
-        <textarea readOnly rows={8} value={['卡密,云朵积分', ...generated.map((item) => `${item.code},${item.cloudPoints}`)].join('\n')}/>
-      </label>
-      <div className="cloud-card-actions">
-        <select aria-label="选择要复制的测试卡" id="cloud-card-copy-choice">
-          {generated.map(({ code }, index) => <option key={code} value={code}>第 {index + 1} 张 · 尾号 {code.slice(-6)}</option>)}
-        </select>
-        <button type="button" onClick={async (event) => {
-          const select = event.currentTarget.previousElementSibling
-          try { await navigator.clipboard.writeText(select.value); setNotice('已复制单张卡密。') }
-          catch { setError('无法访问剪贴板，请从测试卡表手动复制卡密。') }
-        }}>复制卡密</button>
-      </div>
-    </div>}
-    <div className="cloud-card-table"><table>
-      <thead><tr><th>卡密后六位</th><th>云朵面额</th><th>状态</th><th>到账积分</th><th>兑换账号</th><th>兑换时间</th></tr></thead>
-      <tbody>{cards.map((card) => <tr key={card.id}><td>{card.suffix}</td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}</tbody>
-    </table>{!cards.length && <p>暂无卡密</p>}</div>
+    <div className="cloud-card-table" role="region" aria-label="卡密列表" tabIndex={0}><table>
+      <thead><tr><th>卡密</th><th>云朵面额</th><th>状态</th><th>到账积分</th><th>兑换账号</th><th>兑换时间</th></tr></thead>
+      <tbody>{visibleCards.map((card) => <tr key={card.id}><td><span className="cloud-card-identifier"><code>{card.masked || '***' + card.suffix.slice(-4)}</code><button type="button" disabled={!card.canCopy} aria-label="复制完整卡密" title={card.canCopy ? '复制完整卡密' : '旧卡未保存完整卡密'} onClick={async () => {
+        setError('')
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': getCloudCardCode(card.id).then(({ code }) => new Blob([code], { type: 'text/plain' })) })])
+          setNotice('已复制卡密。')
+        } catch { setError('复制失败，请检查剪贴板权限后重试。') }
+      }}><Icon name="copy" size={15}/></button></span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}</tbody>
+    </table>{!visibleCards.length && <p>{unusedOnly ? '暂无未使用卡密' : '暂无卡密'}</p>}</div>
   </section>
 }

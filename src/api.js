@@ -363,3 +363,5 @@ export const previewCloudCard = (code) => post('/api/auth/cloud-cards/preview', 
 export const redeemCloudCard = (code, expectedCredits) => post('/api/auth/cloud-cards/redeem', { code, expectedCredits })
 export const getCloudCards = () => post('/api/admin/cloud-cards', {})
 export const importCloudCards = (payload) => post('/api/admin/cloud-cards/import', payload)
+
+export const getCloudCardCode = (id) => post('/api/admin/cloud-cards/copy', { id })
