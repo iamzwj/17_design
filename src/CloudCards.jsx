@@ -61,10 +61,14 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
 export function CloudCardAdmin() {
   const [cards, setCards] = useState([])
   const [unusedOnly, setUnusedOnly] = useState(false)
+  const [copiedCard, setCopiedCard] = useState(null)
+  const copyTimer = useRef(null)
+  useEffect(() => () => clearTimeout(copyTimer.current), [])
   const visibleCards = unusedOnly ? cards.filter((card) => !card.redeemedAt) : cards
   const input = useRef(null)
   const [spreadsheet, setSpreadsheet] = useState(null)
   const [reading, setReading] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -85,8 +89,8 @@ export function CloudCardAdmin() {
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
   }
-  async function readSpreadsheet(event) {
-    const file = event.target.files?.[0]
+  async function readSpreadsheet(file) {
+    if (busy || reading) return
     setSpreadsheet(null)
     setNotice('')
     setError('')
@@ -131,11 +135,35 @@ export function CloudCardAdmin() {
   }
 
   return <section className="cloud-card-admin">
-    <form className="cloud-card-import-bar" onSubmit={importRows}>
-      <input ref={input} type="file" accept=".xlsx,.xls,.csv" hidden onChange={readSpreadsheet}/>
+    <form
+      className={`cloud-card-import-bar${dragging ? ' is-dragging' : ''}`}
+      onSubmit={importRows}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = busy || reading ? 'none' : 'copy'
+        setDragging(!busy && !reading)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setDragging(false)
+        if (busy || reading) return
+        if (event.dataTransfer.files.length !== 1) {
+          setError('请一次拖入一份表格。')
+          return
+        }
+        if (input.current) input.current.value = ''
+        void readSpreadsheet(event.dataTransfer.files[0])
+      }}
+    >
+      <input ref={input} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(event) => void readSpreadsheet(event.target.files?.[0])}/>
       <div className="cloud-card-actions">
         <button className="cloud-card-pick" type="button" disabled={busy || reading} onClick={() => input.current?.click()}>{spreadsheet ? '更换表格' : '选择卡密表格'}</button>
-        <span className="cloud-card-file" role="status">{reading ? '正在读取…' : spreadsheet ? `${spreadsheet.name} · ${spreadsheet.cards.length} 张卡` : 'Excel 或 CSV'}</span>
+        <span className="cloud-card-file" role="status">{reading ? '正在读取…' : spreadsheet ? `${spreadsheet.name} · ${spreadsheet.cards.length} 张卡` : '可拖入 Excel 或 CSV'}</span>
       </div>
       <div className="cloud-card-actions">
         <button disabled={busy || reading || !spreadsheet} type="submit">导入</button>
@@ -157,9 +185,13 @@ export function CloudCardAdmin() {
         setError('')
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': getCloudCardCode(card.id).then(({ code }) => new Blob([code], { type: 'text/plain' })) })])
-          setNotice('已复制卡密。')
+          clearTimeout(copyTimer.current)
+          setCopiedCard(card.id)
+          copyTimer.current = setTimeout(() => setCopiedCard(null), 1800)
         } catch { setError('复制失败，请检查剪贴板权限后重试。') }
-      }}><Icon name="copy" size={15}/></button>}</span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}</tbody>
-    </table>{!visibleCards.length && <p>{unusedOnly ? '暂无未使用卡密' : '暂无卡密'}</p>}</div>
+      }}><Icon name="copy" size={15}/></button>}{copiedCard === card.id && <span className="cloud-card-copied" role="status">已复制</span>}</span></td><td>{card.cloudPoints}</td><td>{card.redeemedAt ? '已兑换' : '未兑换'}</td><td>{card.credited ?? '—'}</td><td>{card.account || '—'}</td><td>{card.redeemedAt ? new Date(card.redeemedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—'}</td></tr>)}
+        {!visibleCards.length && <tr><td colSpan={6} className="cloud-card-empty">{unusedOnly ? '暂无未使用卡密' : '暂无卡密'}</td></tr>}
+      </tbody>
+    </table></div>
   </section>
 }

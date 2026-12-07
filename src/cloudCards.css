@@ -115,3 +115,29 @@
   border-radius: 8px;
   font-size: 13px;
 }
+
+.cloud-card-table td.cloud-card-empty {
+  padding: 24px 14px;
+  color: var(--muted);
+  text-align: center;
+  border-bottom: 0;
+}
+
+.cloud-card-import-bar.is-dragging {
+  border-color: var(--accent);
+  background: rgb(var(--theme-blue-rgb) / .12);
+}
+
+.cloud-card-identifier { position: relative; }
+.cloud-card-copied {
+  position: absolute;
+  inset-inline-start: 100%;
+  margin-inline-start: 4px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--dp-panel-solid, Canvas);
+  color: var(--accent);
+  font-size: 11px;
+  pointer-events: none;
+}
