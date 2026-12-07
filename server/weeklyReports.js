@@ -1,3 +1,4 @@
+import { weeklyReportArchive } from './weeklyReportArchive.js'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -151,7 +152,8 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
   const reports = async () => {
     await fs.mkdir(folder, { recursive: true, mode: 0o700 })
     const files = await fs.readdir(folder)
-    return Promise.all(files.filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).sort().reverse().map(file => read(file.slice(0, -5))))
+    const published = await Promise.all(files.filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).map(file => read(file.slice(0, -5))))
+    return [...published.filter(Boolean), ...weeklyReportArchive].sort((a, b) => b.to.localeCompare(a.to))
   }
   let generating
   const generate = () => {
