@@ -323,8 +323,9 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
 
   function cardRequest(req, res, redeem) {
     const code = normalizeCard(req.body?.code)
-    const card = validCard(code) && store.cloudCards.find((item) => item.hash === tokenHash(code))
-    if (!card) return res.status(404).json({ error: '卡密无效' })
+    if (!validCard(code)) return res.status(400).json({ error: '卡密格式不正确，请只粘贴卡密' })
+    const card = store.cloudCards.find((item) => item.hash === tokenHash(code))
+    if (!card) return res.status(404).json({ error: '未找到此卡密，请核对卡密或确认管理员已导入' })
     if (card.redeemedAt) return res.status(409).json({ error: '此卡密已兑换' })
     const details = cardDetails(card)
     if (!redeem) return res.json(details)
