@@ -4,7 +4,7 @@ import WorkspaceLoading from './WorkspaceLoading.jsx'
 import {maleUniformAccessory} from './pulinUniformRules.js';
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { createConversationImageTask, downloadGeneratedImage, fileToDataUrl, waitForConversationImageTask } from './api.js'
+import { createConversationImageTask, downloadGeneratedImage, fileToDataUrl, generateText, waitForConversationImageTask } from './api.js'
 import { imageDropProps } from './imageDropUpload.js'
 import ImagePreview from './ImagePreview.jsx'
 import './pulinReport.css'
@@ -135,6 +135,26 @@ export async function resumePulinReportTasks(taskId) {
   const current = taskStates.get(owner)
   window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: (current.reportStatus === 'running' || Object.values(current.cards || {}).some(card => card.status === 'running')) ? 'running' : 'idle' } }))
 }
+function uniformExample(season, polo, generic, color, gender) {
+  const variant = generic ? `generic-${color}` : gender === 'female' ? 'pulin-female' : 'pulin-male'
+  return `/uniform-examples/${polo ? season.id : `${variant}-${season.id}`}.webp`
+}
+
+async function reviewUniform(url, example, rules) {
+  const images = await Promise.all([url, example].map(source => compressReference(source, 1200)))
+  const { content } = await generateText({
+    imageAnalysisMode: 'general',
+    knowledge: {},
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: `审核第一张生成图，第二张是着装示意图。按要求检查正脸正肩、全身或半身取景、衣服颜色款式、袖长、门襟、配饰及徽章位置。人物身份应与示意图不同，不因五官不同判失败。检查实际像素，不能从要求推断已经符合。长袖POLO如果有从领口贯穿到腰部的开襟或一排纽扣，必须判失败。要求：${rules}。仅返回 JSON 对象 {"pass":true,"reason":""} 或 {"pass":false,"reason":"具体可见的差异"}。` },
+      ...images.map(source => ({ type: 'image_url', image_url: { url: source } })),
+    ] }],
+  })
+  const result = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+  if (typeof result.pass !== 'boolean') throw new Error('审核结果无法识别，请重试')
+  return result
+}
+
 async function finish(id, taskId, owner) {
   if (active.has(taskId)) return
   active.add(taskId)
@@ -144,6 +164,18 @@ async function finish(id, taskId, owner) {
     const url = card?.cropToFraming
       ? await cropPortraitPhoto(result.urls[0], id.endsWith('-half'), card.poloLogo || (card.applyYanxuanLogo ? poloUniforms[0].logo : undefined))
       : result.urls[0]
+    if (card?.example) {
+      const verdict = await reviewUniform(url, card.example, card.reviewRules)
+      if (!verdict.pass) {
+        const reason = typeof verdict.reason === 'string' ? verdict.reason.slice(0, 300) : '着装与示意图不一致'
+        const season = allSeasons.find(item => item.id === id)
+        if (season && card.attempt < 2) {
+          await generate(season, owner, { attempt: card.attempt + 1, reason })
+          return
+        }
+        throw new Error(`出图未通过审核：${reason}`)
+      }
+    }
     update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
   } catch (error) {
     update(current => ({ ...current, cards: { ...current.cards, [id]: { ...current.cards[id], status: 'error', error: error.message } } }), owner)
@@ -155,13 +187,13 @@ const uniformColors = [
 ]
 const resolveUniformColor = value => uniformColors.find(option => option.value === value) ?? uniformColors[0]
 
-async function generate(season, owner = loadedKey) {
+async function generate(season, owner = loadedKey, retry) {
   const draft = taskStates.get(owner) || state
   const reference = draft.portrait
   const generic = draft.uniformBusiness === 'generic'
   const polo = poloUniforms.find(uniform => uniform.business === draft.uniformBusiness)
   const { value: colorId, label: color } = resolveUniformColor(draft.uniformColor)
-  if (!reference || (!generic && !polo && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
+  if (!reference || (!generic && !polo && !['female', 'male'].includes(draft.gender)) || (!retry && draft.cards[season.id]?.status === 'running')) return
   update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, ...(polo && { poloLogo: polo.logo }), gender: draft.gender } } }), owner)
   try {
     const images = [await compressReference(reference)]
@@ -178,13 +210,14 @@ async function generate(season, owner = loadedKey) {
       images.push(...collarReferences)
     }
     const isVanke = polo?.prefix === 'vanke'
+    const example = uniformExample(season, polo, generic, colorId, draft.gender)
     if (isVanke) {
-      const response = await fetch(`/uniform-examples/${season.id}.webp`)
+      const response = await fetch(example)
       if (!response.ok) throw new Error('着装示意图加载失败，请重试')
       images.push(await fileToDataUrl(await response.blob()))
     }
     const accessory = isVanke
-      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。沿用模板的丸子发髻、黑色发网、黄绿色头花和浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，同色三扣短门襟，门襟止于上胸，禁止使用贯穿前身的衬衫门襟。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。`
+      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。沿用模板的丸子发髻、黑色发网、黄绿色头花和浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。`
       : polo
       ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '59%、纵向 25%'}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
@@ -199,12 +232,13 @@ async function generate(season, owner = loadedKey) {
       : season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
+    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸，位置和大小对照示意图。' : '领口、配饰及品牌标识对照示意图。'}`
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
+      prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
-    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId } } }), owner)
+    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, example, reviewRules, attempt: retry?.attempt ?? 0 } } }), owner)
     await finish(season.id, taskId, owner)
   } catch (error) {
     update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'error', error: error.message } } }), owner)
