@@ -44,6 +44,7 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
         {!complete && <button type="submit" disabled={pending || !code.trim()}>{preview ? '确认兑换' : '查询卡密'}</button>}
       </div>
     </form>
+    <p className="cloud-card-contact">如需购买积分请联系<wbr/><span>zhangwj159。</span></p>
   </dialog>
 }
 
