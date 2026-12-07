@@ -85,7 +85,7 @@ export function renderWeeklyReport({ from, to, summary, sections, verification =
     ...section,
     items: section.items.map(item => typeof item === 'string' ? { points: [item] } : { ...item, points: item.points || [item.body] }),
   }))
-  const index = features.map((section, i) => `<a href="#section-${i}">${section.module && section.module !== section.title ? `<span>${reportText(section.module)}</span>` : ''}<strong>${reportText(section.title)}</strong></a>`).join('')
+  const index = features.length > 1 ? features.map((section, i) => `<a href="#section-${i}">${section.module && section.module !== section.title ? `<span>${reportText(section.module)}</span>` : ''}<strong>${reportText(section.title)}</strong></a>`).join('') : ''
   const body = features.map((section, i) => `<section id="section-${i}"><div class="section-heading"><p class="section-label">${String(i + 1).padStart(2, '0')}${section.english ? ` / ${encode(section.english)}` : ''}</p><h2>${reportText(section.title)}</h2></div><ul class="features">${section.items.map(item => `<li>${item.title ? `<h3>${reportText(item.title)}</h3>` : ''}<ul class="report-points">${item.points.map(point => `<li>${reportText(point)}</li>`).join('')}</ul>${item.metric ? `<p class="metric">${reportText(item.metric)}</p>` : ''}</li>`).join('')}</ul></section>`).join('')
   const checks = verification.length ? `<section><h2>部署与验收</h2><ul class="checks">${verification.map(item => `<li><h3>${reportText(item.title)}</h3><p>${reportText(item.body)}</p></li>`).join('')}</ul></section>` : ''
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D-gen 迭代报告｜${reportText(period)}</title><style>
