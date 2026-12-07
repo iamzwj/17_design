@@ -153,7 +153,9 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     await fs.mkdir(folder, { recursive: true, mode: 0o700 })
     const files = await fs.readdir(folder)
     const published = await Promise.all(files.filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).map(file => read(file.slice(0, -5))))
-    return [...published.filter(Boolean), ...weeklyReportArchive].sort((a, b) => b.to.localeCompare(a.to))
+    const byWeek = new Map(weeklyReportArchive.map(report => [report.id, report]))
+    for (const report of published) if (report) byWeek.set(report.id, report)
+    return [...byWeek.values()].sort((a, b) => b.to.localeCompare(a.to))
   }
   let generating
   const generate = () => {
