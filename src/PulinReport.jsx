@@ -179,12 +179,12 @@ async function generate(season, owner = loadedKey) {
     }
     const isVanke = polo?.prefix === 'vanke'
     if (isVanke) {
-      const response = await fetch('/uniform-examples/vanke-hair-reference.png')
-      if (!response.ok) throw new Error('发型参考图加载失败，请重试')
+      const response = await fetch(`/uniform-examples/${season.id}.webp`)
+      if (!response.ok) throw new Error('着装示意图加载失败，请重试')
       images.push(await fileToDataUrl(await response.blob()))
     }
     const accessory = isVanke
-      ? '严格根据第二张参考图扎起头发，后上方完整露出丸子发髻，黑色发网和黄绿色头花按图复现，正面能看到发髻和头花两侧。头发不可披散，不遮挡胸口，头顶留出完整发髻的空间。浅暖黄色上衣正面保持干净平整，无胸标、铭牌、刺绣或文字。人物正面居中、双肩水平，双臂自然下垂，为后期双胸标保留平整布面。'
+      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。沿用模板的丸子发髻、黑色发网、黄绿色头花和浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，同色三扣短门襟，门襟止于上胸，禁止使用贯穿前身的衬衫门襟。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。`
       : polo
       ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '59%、纵向 25%'}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
@@ -194,7 +194,9 @@ async function generate(season, owner = loadedKey) {
     const clothes = generic
       ? `${color}色职业装。长裤及本季使用的西装外套或商务外套为${color}色，${colorId === 'black' ? '搭配白色衬衫' : '搭配浅蓝色衬衫'}；夏季可用轻薄衬衫，冬季用厚实面料。`
       : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
-    const framing = season.half
+    const framing = isVanke
+      ? '保持第二张图的头顶留白、取景距离和画面下沿位置。'
+      : season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
@@ -269,8 +271,8 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   if (poloLogo) {
     const badges = poloLogo === vankeNameplate
       ? [
-          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.65 : 0.265, width: half ? 0.093 : 0.057 },
-          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.63 : 0.25, width: half ? 0.12 : 0.075 },
+          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.413 : 0.265, width: half ? 0.093 : 0.057 },
+          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.397 : 0.25, width: half ? 0.12 : 0.075 },
         ]
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
     const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=5' : ''}`)))
