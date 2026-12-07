@@ -32,19 +32,28 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
     }
   }
 
-  return <dialog ref={dialog} className="cloud-card-dialog" onCancel={(event) => { event.preventDefault(); if (!pending) onClose() }}>
-    <h2>云朵卡密兑换</h2>
+  return <dialog ref={dialog} className="cloud-card-dialog" aria-labelledby="cloud-card-title" onCancel={(event) => { event.preventDefault(); if (!pending) onClose() }}>
+    <h2 id="cloud-card-title">云朵卡密兑换</h2>
     <form className="cloud-card-form" onSubmit={submit}>
-      <label>充值卡卡密<input value={code} autoComplete="off" spellCheck={false} maxLength={128} disabled={pending || complete} onChange={(event) => { setCode(event.target.value); setPreview(null); setMessage('') }}/></label>
-      {preview && <strong>{preview.cloudPoints} 云朵积分 = {preview.credits} D-Gen 积分</strong>}
-      <p>兑换后不能撤销或退回云朵积分。到账的 D-Gen 积分永久有效。</p>
-      {message && <p role="status">{message}</p>}
-      <div className="cloud-card-actions">
-        <button type="button" disabled={pending} onClick={onClose}>{complete ? '完成' : '关闭'}</button>
-        {!complete && <button type="submit" disabled={pending || !code.trim()}>{preview ? '确认兑换' : '查询卡密'}</button>}
+      <div className="cloud-card-body">
+        <label>充值卡卡密
+          <input value={code} placeholder="输入充值卡卡密" autoComplete="off" spellCheck={false} maxLength={128} disabled={pending || complete} onChange={(event) => { setCode(event.target.value); setPreview(null); setMessage('') }}/>
+        </label>
+        {preview && <strong className="cloud-card-preview">{preview.cloudPoints} 云朵积分 = {preview.credits} D-Gen 积分</strong>}
+        {message && <p className={complete ? 'cloud-card-success' : 'cloud-card-error'} role="status">{message}</p>}
+        <div className="cloud-card-note">
+          <p>兑换后不可撤销，也不能退回云朵积分。</p>
+          <p>到账的 D-Gen 积分永久有效。</p>
+        </div>
       </div>
+      <footer className="cloud-card-footer">
+        <p className="cloud-card-contact">如需购买积分请联系<wbr/><span>zhangwj159。</span></p>
+        <div className="cloud-card-actions">
+          <button type="button" disabled={pending} onClick={onClose}>{complete ? '完成' : '关闭'}</button>
+          {!complete && <button type="submit" disabled={pending || !code.trim()}>{pending ? '处理中…' : preview ? '确认兑换' : '查询卡密'}</button>}
+        </div>
+      </footer>
     </form>
-    <p className="cloud-card-contact">如需购买积分请联系<wbr/><span>zhangwj159。</span></p>
   </dialog>
 }
 

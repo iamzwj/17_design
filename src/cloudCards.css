@@ -1,7 +1,40 @@
-.cloud-card-dialog { width: min(460px, calc(100% - 32px)); margin: auto; padding: 24px; border: 1px solid var(--dp-border); border-radius: 16px; background: var(--dp-panel-solid, Canvas); color: var(--ink, CanvasText); }
-.cloud-card-contact { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--dp-border); color: var(--muted); font-size: 12px; line-height: 1.6; }
-.cloud-card-contact span { white-space: nowrap; }
+.cloud-card-dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--dp-border);
+  border-radius: 16px;
+  background: var(--dp-panel-solid, Canvas);
+  color: var(--ink, CanvasText);
+  box-shadow: 0 18px 56px rgb(0 0 0 / .24);
+}
 .cloud-card-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.cloud-card-dialog h2 { margin: 0; padding: 22px 24px 0; font-size: 21px; line-height: 1.3; }
+.cloud-card-dialog .cloud-card-form { gap: 0; }
+.cloud-card-body { display: grid; gap: 12px; padding: 18px 24px; font-size: 13px; line-height: 1.55; }
+.cloud-card-body label { font-weight: 600; }
+.cloud-card-dialog .cloud-card-body input { box-sizing: border-box; height: 40px; border-color: var(--dp-border); font-size: 14px; font-weight: 400; }
+.cloud-card-body input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cloud-card-preview, .cloud-card-note { padding: 10px 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.cloud-card-preview { background: rgb(var(--theme-blue-rgb) / .11); color: var(--accent); }
+.cloud-card-note { background: var(--dp-panel); color: var(--mid); }
+.cloud-card-body p, .cloud-card-contact { margin: 0; }
+.cloud-card-note p + p { margin-top: 2px; }
+.cloud-card-success { color: var(--accent); }
+.cloud-card-error { color: var(--ink); }
+.cloud-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--dp-border); }
+.cloud-card-contact { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.cloud-card-contact span, .cloud-card-footer button { white-space: nowrap; }
+.cloud-card-footer .cloud-card-actions { flex: none; }
+.cloud-card-footer .cloud-card-actions button { min-height: 34px; border-color: var(--dp-border); }
+.cloud-card-footer .cloud-card-actions button[type='submit'] { background: rgb(var(--theme-blue-rgb) / .14); color: var(--accent); border-color: rgb(var(--theme-blue-rgb) / .4); font-weight: 600; }
+@media (max-width: 440px) {
+  .cloud-card-dialog h2, .cloud-card-body, .cloud-card-footer { padding-inline: 18px; }
+  .cloud-card-footer { align-items: stretch; flex-direction: column; gap: 10px; }
+  .cloud-card-footer .cloud-card-actions { justify-content: flex-end; }
+}
 .cloud-card-admin { margin-block: 20px; }
 .cloud-card-form, .cloud-card-form label { display: grid; gap: 8px; }
 .cloud-card-form input, .cloud-card-form textarea { width: 100%; padding: 10px; border: 1px solid currentColor; border-radius: 8px; background: var(--dp-panel, Canvas); color: inherit; }
