@@ -121,12 +121,13 @@ export default function AdminStudio() {
 
   return <section className="workspace admin-workspace">
     <div className="admin-page">
-      <header className={`admin-heading${section === 'models' ? ' admin-market-heading' : ''}`}><div><span>ADMINISTRATION</span><h1>后台管理</h1>{section === 'accounts' && <p>用户活跃、注册与图片生成数据概览。</p>}</div>{section === 'accounts' && <button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button>}</header>
+      <header className="admin-heading"><div><span>ADMINISTRATION</span><h1>后台管理</h1></div></header>
       <nav className="admin-sections" aria-label="后台管理功能">
         <button type="button" aria-pressed={section === 'accounts'} onClick={() => setSection('accounts')}>账号概览</button>
         <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
         <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
       </nav>
+      {section === 'accounts' && <div className="admin-account-actions"><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></div>}
       {section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-summary">{cards.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>
         <p className="admin-metric-note">活跃指生成过图片的用户；周日均活为近 7 天平均值，日期按北京时间统计。使用率为活跃用户占注册用户比例。注册率为白名单中已注册用户比例。</p>
