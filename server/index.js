@@ -832,13 +832,14 @@ async function persistWaterfallImage(sourceUrl, taskId, slotIndex, expectedRatio
     imageBuffer = await sharp(imageBuffer, { failOn: 'none' }).rotate().toBuffer()
     metadata = await sharp(imageBuffer, { failOn: 'none' }).metadata()
   }
+  const customSize = parseCustomImageSize(expectedRatio)
   const targetRatio = aspectRatioValue(expectedRatio)
   const returnedRatio = metadata.width && metadata.height ? metadata.width / metadata.height : null
 
   // Some upstream variants silently substitute an unsupported canvas (for
   // example returning 1:3 for a requested 9:21).  Persist the image at the
   // requested ratio instead of leaving the UI and downloaded file disagreeing.
-  if (!animatedGif && targetRatio && returnedRatio && Math.abs(Math.log(returnedRatio / targetRatio)) > 0.005) {
+  if (!customSize && !animatedGif && targetRatio && returnedRatio && Math.abs(Math.log(returnedRatio / targetRatio)) > 0.005) {
     const width = metadata.width
     const height = Math.max(1, Math.round(width / targetRatio))
     imageBuffer = await sharp(imageBuffer, { failOn: 'none' })
@@ -861,6 +862,10 @@ async function persistWaterfallImage(sourceUrl, taskId, slotIndex, expectedRatio
       const composed = await knowledge.compose(knowledgeTraceId, imageBuffer, `${taskId}-${slotIndex}`, { signal })
       if (composed) { imageBuffer = composed; logoApplied = true; metadata = await sharp(imageBuffer).metadata() }
     } catch (error) { brandWarning = `Logo未合成：${String(error.message).slice(0, 240)}` }
+  }
+  if (customSize && !animatedGif && (metadata.width !== customSize.width || metadata.height !== customSize.height)) {
+    imageBuffer = await sharp(imageBuffer).resize({ ...customSize, fit: 'cover', position: 'attention' }).toBuffer()
+    metadata = await sharp(imageBuffer).metadata()
   }
   const extension = removeBackground && !animatedGif ? 'png' : imageExtensionForFormat(metadata.format, upstreamExtension)
   const fileName = `${taskId}-${slotIndex}.${extension}`

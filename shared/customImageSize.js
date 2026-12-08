@@ -1,6 +1,6 @@
-// GRSAI's current custom-pixel contract is explicitly limited to the VIP model.
+// GRSAI may return the requested ratio at a different pixel size.
 export const CUSTOM_IMAGE_SIZE = Object.freeze({ step: 16, minEdge: 480, maxEdge: 3840, maxRatio: 3, minPixels: 655360, maxPixels: 8294400 })
-export const supportsCustomImageSize = (model) => model === 'gpt-image-2-vip'
+export const supportsCustomImageSize = (model) => ['gpt-image-2', 'gpt-image-2.5', 'gpt-image-2-vip'].includes(model)
 export function parseCustomImageSize(value) {
   const match = /^(\d+)x(\d+)$/.exec(String(value || ''))
   return match ? { width: Number(match[1]), height: Number(match[2]) } : null
