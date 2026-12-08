@@ -3,9 +3,20 @@ import { ACCENT_THEMES, applyAccentTheme, readAccentTheme } from './accentThemes
 import './accentTheme.css'
 
 export default function AccentTheme({ user }) {
-  const [accent, setAccent] = useState(() => readAccentTheme(user))
+  function activeAccent() {
+    const active = document.documentElement.dataset.accent
+    return ACCENT_THEMES.some(({ id }) => id === active) ? active : readAccentTheme(user)
+  }
 
-  useEffect(() => { setAccent(readAccentTheme(user)) }, [user?.id, user?.identity])
+  const [accent, setAccent] = useState(activeAccent)
+  useEffect(() => {
+    const root = document.documentElement
+    const sync = () => setAccent(activeAccent())
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['data-accent'] })
+    sync()
+    return () => observer.disconnect()
+  }, [user?.id, user?.identity, user?.brand])
 
   function selectAccent(id) {
     setAccent(id)
