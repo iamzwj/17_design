@@ -192,6 +192,22 @@ const detail = {
   ]
 }
 
+const readingNotes = {
+  '09-04': ['生成任务恢复后可以继续查看结果。回看历史时先取缩略图，打开预览再加载完整图片。'],
+  '09-11': ['在图片创作设置里先选模型，再选该模型支持的分辨率。此期记录聚焦模型和分辨率选项。'],
+  '09-18': ['图片创作可以在任务卡确认所用模型和实际图片尺寸。视频任务等待期间可继续提交其他任务。', '门店合规审核的历史保留参考图片缩略图，用户回看时可以辨认送审素材。'],
+  '09-25': ['节日节气海报和节庆标题各自有制作入口，前者用于整张海报，后者用于标题视觉。', '品牌素材库集中提供品牌标志和 IP 形象，用户可按需查找。'],
+  '10-02': ['生成节庆标题时可在图片瀑布流选用朴里节风格标题 Skill，再提供主标题和所需行数。有副标题时可一并提供。'],
+  '10-16': ['本期同时调整品牌在侧栏的呈现与生成任务的恢复流程，涉及对话生图和 MiniMax H3 视频。'],
+  '10-23': ['图片提交前可从同一处选择生成参数。品牌素材归入知识库导航，品牌视觉解析与 Logo 替换边距也有调整。'],
+  '10-30': ['团队共享从私有草稿开始，编辑并发布后才可供其他用户在对应创作入口使用。本机安装记录可在已安装列表查看。'],
+  '11-06': ['先确定送审品牌，再发起审核。回看独立审核会话时，可从相关审核结果取得标准品牌标志。'],
+  '11-13': ['活动方案正文、建议和配图保留在对应会话内，刷新后可以继续查看策划记录。', '短片制作可在时间轴上调整片段边界、分割片段，再全屏检查影片图片。'],
+  '11-20': ['图片转 PPT 可以在新聊天中选择并上传参考图，完成后下载可编辑文件。朴邻着装和战报任务可从历史回看。'],
+  '11-27': ['明确提出制作 HTML 演示稿时先确认逐页文案，再应用样式；普通问答仍直接回答。', '对话内生图和后续改图可以引用前文，减少重复描述需求。'],
+  '12-04': ['工装照可按业务选择着装和构图，先看系统示意图，正式图片完成后在对应卡片展示。'],
+}
+
 export const weeklyReportArchive = Object.entries(history).map(([issue, [summary, items]], index) => {
   const id = '2026-' + issue
   const first = index === 0
@@ -200,8 +216,11 @@ export const weeklyReportArchive = Object.entries(history).map(([issue, [summary
     from: first ? '2026-09-03' : new Date(Date.parse(id) - 4 * 86400000).toISOString().slice(0, 10),
     to: id,
     shareId: `3f128bd3-3bec-40c0-b570-9afb361bf8${String(index).padStart(2, '0')}`,
-    summary,
-    sections: [...items, ...(detail[issue] || [])].map(([title, point]) => ({ title, items: [{ points: [point] }] })),
+    summary: [summary, ...(readingNotes[issue] || [])].join(''),
+    sections: [
+      ...[...items, ...(detail[issue] || [])].map(([title, point]) => ({ title, items: [{ points: [point] }] })),
+      ...(readingNotes[issue] ? [{ title: '怎么使用', items: [{ points: readingNotes[issue] }] }] : []),
+    ],
     ...(first && { verification: [{ title: '首次可核实的生产部署', body: 'GitHub Actions 运行 33722123898 于 2026 年 9 月 3 日成功。' }] }),
   }
 })
