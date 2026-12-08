@@ -251,12 +251,13 @@ async function generate(season, owner = loadedKey, retry) {
     const clothes = generic
       ? `${color}色职业装。长裤及本季使用的西装外套或商务外套为${color}色，${colorId === 'black' ? '搭配白色衬衫' : '搭配浅蓝色衬衫'}；夏季可用轻薄衬衫，冬季用厚实面料。`
       : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
+    const vankeFullFraming = '保持人物体型和自然腿长，镜头比示意图稍拉远。完整保留发髻到鞋底，人物高度约占画面高度的 88%，头顶及鞋底各留约 6% 的背景，人物居中。禁止拉长躯干或腿部。'
     const framing = isVanke
-      ? '保持第二张图的头顶留白、取景距离和画面下沿位置。'
+      ? (season.half ? '保持第二张图的头顶留白、取景距离和画面下沿位置。' : vankeFullFraming)
       : season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
-    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。'}`
+    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke && !season.half ? vankeFullFraming : ''}${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。'}${isVanke && !season.half ? '全身版画面左侧盾徽应贴在上胸，靠近门襟，与袖笼保留明显间距。' : ''}`
     const result = await createConversationImageTask({
       prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
@@ -329,8 +330,8 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   if (poloLogo) {
     const badges = poloLogo === vankeNameplate
       ? [
-          { file: 'vanke-shield.png', x: half ? 0.36 : 0.42, y: half ? 0.65 : 0.264, width: half ? 0.093 : 0.057 },
-          { file: poloLogo, x: half ? 0.64 : 0.58, y: half ? 0.63 : 0.251, width: half ? 0.12 : 0.075 },
+          { file: 'vanke-shield.png', x: half ? 0.36 : 0.437, y: half ? 0.65 : 0.275, width: half ? 0.093 : 0.053 },
+          { file: poloLogo, x: half ? 0.64 : 0.574, y: half ? 0.63 : 0.27, width: half ? 0.12 : 0.069 },
         ]
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
     const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=5' : ''}`)))
