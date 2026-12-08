@@ -31,3 +31,10 @@
 :root[data-theme='dark'] .image-custom-inputs label { color: var(--dp-secondary); }
 .image-custom-inputs input:invalid { border-color: #c23e54; }
 :root[data-theme='dark'] .image-custom-inputs input:invalid { border-color: #f38b9d; }
+
+.image-custom-inline { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto; align-items:center; gap:6px; }
+.image-custom-inline label { display:flex; align-items:center; gap:4px; min-width:0; padding:0 8px; border:1px solid var(--dp-rule); border-radius:8px; }
+.image-custom-inline label:focus-within,.image-custom-inline[data-selected="true"] label { border-color:var(--accent); }
+.image-custom-inline label input { width:100%; min-width:0; min-height:34px; border:0; background:transparent; color:inherit; font:inherit; text-align:center; }
+.image-custom-inline span { color:var(--muted); font-size:12px; }
+.image-custom-inline button { width:32px; height:32px; border:1px solid var(--dp-rule); border-radius:50%; background:var(--dp-panel); color:var(--ink); cursor:pointer; }
