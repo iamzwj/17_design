@@ -15,6 +15,18 @@ const correctPulinReportName = value => typeof value === 'string'
   ? value.replace(/(?:普林|朴林)(?:报批|战报)/g, '朴邻战报')
   : value
 
+function sectionItems(section) {
+  const entries = Array.isArray(section.items) ? section.items : [section]
+  return entries.flatMap(item => {
+    if (typeof item === 'string') return item.trim() ? [{ points: [item] }] : []
+    if (!item || typeof item !== 'object') return []
+    const points = [item.points, item.bullets, item.details, item.body, item.content, item.description, item.text]
+      .map(value => (Array.isArray(value) ? value : [value]).filter(text => typeof text === 'string' && text.trim()))
+      .find(value => value.length)
+    return points ? [{ title: item === section ? undefined : item.title, points, metric: item.metric }] : []
+  })
+}
+
 export function correctWeeklyReportNames(report) {
   return {
     ...report,
@@ -22,10 +34,10 @@ export function correctWeeklyReportNames(report) {
     sections: report.sections?.map(section => ({
       ...section,
       title: correctPulinReportName(section.title),
-      items: section.items?.map(item => ({
+      items: sectionItems(section).map(item => ({
         ...item,
         title: correctPulinReportName(item.title),
-        points: item.points?.map(correctPulinReportName),
+        points: item.points.map(correctPulinReportName),
       })),
     })),
     html: correctPulinReportName(report.html),
@@ -83,8 +95,8 @@ export function renderWeeklyReport({ from, to, summary, sections, verification =
   const period = `${from.slice(0, 4)} 年 ${Number(from.slice(5, 7))} 月 ${Number(from.slice(8, 10))} 日 — ${from.slice(0, 4) === to.slice(0, 4) ? '' : to.slice(0, 4) + ' 年 '}${Number(to.slice(5, 7))} 月 ${Number(to.slice(8, 10))} 日`
   const features = sections.map(section => ({
     ...section,
-    items: section.items.map(item => typeof item === 'string' ? { points: [item] } : { ...item, points: item.points || [item.body] }),
-  }))
+    items: sectionItems(section),
+  })).filter(section => section.items.length)
   const index = features.length > 1 ? features.map((section, i) => `<a href="#section-${i}">${section.module && section.module !== section.title ? `<span>${reportText(section.module)}</span>` : ''}<strong>${reportText(section.title)}</strong></a>`).join('') : ''
   const body = features.map((section, i) => `<section id="section-${i}"><div class="section-heading"><p class="section-label">${String(i + 1).padStart(2, '0')}${section.english ? ` / ${encode(section.english)}` : ''}</p><h2>${reportText(section.title)}</h2></div><ul class="features">${section.items.map(item => `<li>${item.title ? `<h3>${reportText(item.title)}</h3>` : ''}<ul class="report-points">${item.points.map(point => `<li>${reportText(point)}</li>`).join('')}</ul>${item.metric ? `<p class="metric">${reportText(item.metric)}</p>` : ''}</li>`).join('')}</ul></section>`).join('')
   const checks = verification.length ? `<section><h2>部署与验收</h2><ul class="checks">${verification.map(item => `<li><h3>${reportText(item.title)}</h3><p>${reportText(item.body)}</p></li>`).join('')}</ul></section>` : ''
@@ -154,7 +166,16 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     const files = await fs.readdir(folder)
     const published = await Promise.all(files.filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).map(file => read(file.slice(0, -5))))
     const byWeek = new Map(weeklyReportArchive.map(report => [report.id, report]))
-    for (const report of published) if (report) byWeek.set(report.id, report)
+    for (const report of published) {
+      if (!report) continue
+      const archived = byWeek.get(report.id)
+      const sections = report.sections?.filter(section => sectionItems(section).length) || []
+      byWeek.set(report.id, {
+        ...report,
+        sections: sections.length ? sections : archived?.sections || [],
+        ...(archived?.sections?.length && !sections.length && { html: undefined }),
+      })
+    }
     return [...byWeek.values()].sort((a, b) => b.to.localeCompare(a.to))
   }
   let generating
