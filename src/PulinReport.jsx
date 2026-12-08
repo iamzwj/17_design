@@ -631,9 +631,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
   const selectedPolo = portraitOnly && poloUniforms.find(uniform => uniform.business === view.uniformBusiness)
   const half = view.framing === 'half'
-  const visibleSeasons = selectedPolo
+  const availableSeasons = selectedPolo
     ? poloSeasons(selectedPolo, half)
     : view.uniformBusiness === 'generic' ? (half ? halfSeasons : seasons) : (half ? pulinHalfStyles : pulinStyles)
+  const visibleSeasons = portraitOnly ? availableSeasons.filter(({ id }) => id !== 'winter' && id !== 'winter-half') : availableSeasons
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
   const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic') || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
