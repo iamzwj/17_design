@@ -15,6 +15,13 @@ const seasons = [
   { id: 'winter', name: '冬季', clothes: '白色长袖衬衫，深色西装和西裤，黑色皮鞋，外穿深色长款大衣' },
 ]
 const halfSeasons = seasons.map(season => ({ ...season, id: `${season.id}-half`, half: true }))
+const pulinStyles = [
+  { ...seasons[0], name: '款式1' },
+  { id: 'pulin-long', name: '款式2', clothes: '白色长袖衬衫，深色西裤，黑色皮鞋，单穿衬衫，不搭配外套' },
+  { ...seasons[1], name: '款式3' },
+  { ...seasons[2], name: '款式4' },
+]
+const pulinHalfStyles = pulinStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
 const vankeNameplate = 'vanke-nameplate.png'
 const poloUniforms = [
   { business: '研选家POLO衫', brand: '研选家', prefix: 'yanxuan', logo: 'yanxuan-logo.png' },
@@ -35,7 +42,7 @@ function poloSeasons(uniform, half) {
       : `深海军蓝${name} POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋`,
   }))
 }
-const allSeasons = [...seasons, ...halfSeasons, ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
+const allSeasons = [...pulinStyles, ...pulinHalfStyles, ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
 const initial = { portrait: '', uniformBusiness: '', uniformColor: '', gender: '', framing: 'full', cards: {}, wardrobeHistory: [], selectedWardrobe: [], mode: 'multiple', people: [], selected: '', title: '业绩战报', subtitle: '', data: '', report: '', region: '', performance: '', team: '', perPerson: '', inventory: '', rentals: '', newHomes: '' }
 function wardrobePhotos(draft) {
   const photos = [...(draft.wardrobeHistory || [])];
@@ -44,9 +51,14 @@ function wardrobePhotos(draft) {
   }
   return photos;
 }
+function uniformStyleName(season) {
+  if (season.name.startsWith('款式')) return season.name
+  const sleeve = poloStyles.findIndex(style => style.name === season.name)
+  return `款式${sleeve >= 0 ? sleeve + 1 : seasons.findIndex(style => style.name === season.name) + 1}`
+}
 function wardrobeName(photo) {
   const season=allSeasons.find(item=>item.id===photo.seasonId);
-  return season ? `${season.name}${season.half ? '半身' : '全身'}` : '人物着装照';
+  return season ? `${uniformStyleName(season)}${season.half ? '半身' : '全身'}` : '人物着装照';
 }
 const listeners = new Set()
 let state = initial
@@ -137,11 +149,12 @@ export async function resumePulinReportTasks(taskId) {
 }
 function uniformExample(season, polo, generic, color, gender) {
   const variant = generic ? `generic-${color}` : gender === 'female' ? 'pulin-female' : 'pulin-male'
-  return `/uniform-examples/${polo ? season.id : `${variant}-${season.id}`}.webp`
+  const referenceId = season.id.replace(/^pulin-long/, 'summer')
+  return `/uniform-examples/${polo ? season.id : `${variant}-${referenceId}`}.webp`
 }
 
 const isVankeLong = id => id === 'vanke-long' || id === 'vanke-long-half'
-const uniformVersion = id => id.startsWith('vanke-') ? 5 : 3
+const uniformVersion = (id, pulin) => pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 5 : 3
 
 async function reviewVankePlacket(url, half) {
   const image = await loadImage(url)
@@ -200,7 +213,7 @@ async function finish(id, taskId, owner) {
         throw new Error(`出图未通过审核：${reason}`)
       }
     }
-    update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: card?.example ? uniformVersion(id) : 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
+    update(current => ({ ...current, wardrobeHistory: [...wardrobePhotos(current), {id:url,url,seasonId:id,batchId:current.wardrobeBatchId || 'legacy'}], cards: { ...current.cards, [id]: { status: 'done', url, uniformVersion: card?.example ? uniformVersion(id, card.pulin) : 3, gender: current.cards[id]?.gender || current.gender } } }), owner)
   } catch (error) {
     update(current => ({ ...current, cards: { ...current.cards, [id]: { ...current.cards[id], status: 'error', error: error.message } } }), owner)
   } finally { active.delete(taskId) }
@@ -257,13 +270,13 @@ async function generate(season, owner = loadedKey, retry) {
       : season.half
       ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
-    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${isVanke && !season.half ? vankeFullFraming : ''}${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。'}${isVanke && !season.half ? '全身版画面左侧盾徽应贴在上胸，靠近门襟，与袖笼保留明显间距。' : ''}`
+    const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${!generic && !polo && !female && /^(summer|pulin-long)/.test(season.id) ? '必须佩戴浅橙色长领带。' : ''}${!generic && !polo && female ? '必须佩戴双尖领花和飞鸟圆徽。' : ''}${isVanke && !season.half ? vankeFullFraming : ''}${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。袖长和配饰颜色以明确要求为准，即使示意图不同。'}${isVanke && !season.half ? '全身版画面左侧盾徽应贴在上胸，靠近门襟，与袖笼保留明显间距。' : ''}`
     const result = await createConversationImageTask({
       prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
-    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, example, reviewRules, attempt: retry?.attempt ?? 0 } } }), owner)
+    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, example, reviewRules, pulin: !generic && !polo, attempt: retry?.attempt ?? 0 } } }), owner)
     await finish(season.id, taskId, owner)
   } catch (error) {
     update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'error', error: error.message } } }), owner)
@@ -620,10 +633,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const half = view.framing === 'half'
   const visibleSeasons = selectedPolo
     ? poloSeasons(selectedPolo, half)
-    : (half ? halfSeasons : seasons)
+    : view.uniformBusiness === 'generic' ? (half ? halfSeasons : seasons) : (half ? pulinHalfStyles : pulinStyles)
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin'
-  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id) || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
+  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic') || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
   const showColor = portraitOnly && view.uniformBusiness === 'generic'
   const uniformColor = resolveUniformColor(view.uniformColor).value
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
@@ -686,17 +699,18 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         </div>
       </div>
       <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+        const styleName = uniformStyleName(season)
         const card = view.cards[season.id]
-        const photo = card?.uniformVersion === uniformVersion(season.id) ? card.url : ''
-        const title = (selectedPolo ? selectedPolo.brand : portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + season.name + (season.half ? '半身' : '全身') + '着装'
+        const photo = card?.uniformVersion === uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic') ? card.url : ''
+        const title = (selectedPolo ? selectedPolo.brand : portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
         return <article key={season.id}>
-          <h3>{season.name}着装</h3>
+          <h3>{styleName}</h3>
           <div className="pr-image">{photo
-            ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={season.name + '真人着装'}/></button>
+            ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
+              : showExample && !season.id.startsWith('pulin-long') && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
           </div>
-          {showExample && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
+          {showExample && !season.id.startsWith('pulin-long') && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
           {card?.error && <p role="alert">{card.error}</p>}
           <div className="pr-card-actions">
