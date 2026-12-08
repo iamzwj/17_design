@@ -701,6 +701,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         </div>
       </div>
       {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status">请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+        const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
         const styleName = uniformStyleName(season)
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic') ? card.url : ''
@@ -710,9 +711,9 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : maleVanke ? <span>上传形象照后生成男款示例</span> : showExample && !season.id.startsWith('pulin-long') && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
+              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : maleVanke ? <span>上传形象照后生成男款示例</span> : showExample && !season.id.startsWith('pulin-long') && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
           </div>
-          {showExample && !season.id.startsWith('pulin-long') && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
+          {(maleExample || (showExample && !season.id.startsWith('pulin-long'))) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
           {card?.error && <p role="alert">{card.error}</p>}
           <div className="pr-card-actions">
