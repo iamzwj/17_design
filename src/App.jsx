@@ -629,7 +629,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
     {open && <button className="sidebar-scrim" aria-label="关闭菜单" onClick={onClose} />}
     <aside className={`sidebar glass-strong ${open ? 'is-open' : ''}`}>
       <div className="brand">
-        <span className="sidebar-wordmark" role="img" aria-label="D-Gen" dangerouslySetInnerHTML={{ __html: dgenWordmark.replace('<defs><style>.cls-1{fill:#05ffe7;}.cls-2{fill:#fff;}</style></defs>', '').replaceAll('class="cls-1"', 'fill="var(--dp-highlight)"').replaceAll('class="cls-2"', 'fill="var(--dp-ink)"') }}/>
+        <span className="sidebar-wordmark" role="img" aria-label="D-Gen" dangerouslySetInnerHTML={{ __html: dgenWordmark.replace('<defs><style>.cls-1{fill:#05ffe7;}.cls-2{fill:#fff;}</style></defs>', '').replaceAll('class="cls-1"', 'fill="var(--theme-blue)"').replaceAll('class="cls-2"', 'fill="var(--dp-ink)"') }}/>
         <span className="sidebar-brand-caption" aria-label="蝶发AI工作台">{[...'蝶发AI工作台'].map((character, index) => <span key={index} aria-hidden="true">{character}</span>)}</span>
       </div>
       <nav className="module-nav primary-tools">
