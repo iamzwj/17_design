@@ -147,3 +147,6 @@
   font-weight: 400;
 }
 
+
+:root[data-accent] .user-message { color: #101820; }
+:root[data-accent='forest'] .user-message { color: #fff; }
