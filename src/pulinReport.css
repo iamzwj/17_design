@@ -329,3 +329,15 @@
 .pr-uniform-workspace .pr-yanxuan-results {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+.pr-uniform-workspace .pr-portrait-row-compact .pr-portrait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.pulin-report.pr-uniform-workspace .pr-portrait-row-compact .pr-generate-all {
+  flex: none;
+  margin-inline-start: auto;
+  grid-column: auto;
+}
