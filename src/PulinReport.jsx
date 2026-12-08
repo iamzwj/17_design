@@ -700,7 +700,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
         </div>
       </div>
-      {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status">请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+      {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
         const styleName = uniformStyleName(season)
         const card = view.cards[season.id]
