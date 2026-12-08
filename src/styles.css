@@ -1033,3 +1033,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .new-chat-shortcuts strong, .new-chat-shortcuts small { font-size: var(--dp-typography-label); line-height: 1.45; }
 .new-chat-shortcuts small { color: var(--muted); }
 @media (max-width: 540px) { .new-chat-shortcuts { grid-template-columns: 1fr; } }
+
+.chat-reply-actions{display:flex;align-items:center;gap:8px}
+.assistant-turn .chat-reply-actions .message-copy-button.with-label{position:static}
+.chat-reply-actions button:disabled{cursor:not-allowed;filter:opacity(.5)}

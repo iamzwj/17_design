@@ -1845,12 +1845,20 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     }
   }
 
-  async function submit(customInput) {
+  function redoReply(index) {
+    const context = messagesRef.current.slice(0, index)
+    const original = context.findLast(message => message.role === 'user')
+    if (!original || runningRequests.length) return
+    const reply = messagesRef.current[index]
+    void submit(original.content, { original, context, skillId: reply.layoutSkillId || reply.skillSnapshot?.id })
+  }
+
+  async function submit(customInput, redo) {
     if (type === 'compliance' && !COMPLIANCE_BRANDS.some((item) => item.value === brand)) {
       setAttachmentError('请先选择品牌，再发送审核')
       return
     }
-    const submittedAttachments = attachments
+    const submittedAttachments = redo ? redo.original.attachments || [] : attachments
     const submittedInput = customInput || input
     const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : '请审核我上传的文件。') : '')
     const needsImageUpload = submittedAttachments.some((file) => file.kind === 'image' && file.src?.startsWith('data:image/'))
@@ -1861,21 +1869,21 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         ? messagesRef.current.findLast(message => message.role === 'assistant')?.marketSkillCandidate : null
       if (query || candidate) return runMarketSkillAction(content, query, candidate)
     }
-    if (type === 'chat' && chatSkill.id && !chatSkill.selected) { setAttachmentError('所选 Skill 不可用，请重新选择或重新下载'); return }
+    if (!redo && type === 'chat' && chatSkill.id && !chatSkill.selected) { setAttachmentError('所选 Skill 不可用，请重新选择或重新下载'); return }
     const generateImage = type === 'chat' && isChatImageRequest(content, submittedAttachments.filter(file => file.kind === 'image').length)
     if (!generateImage && usesTextModel && !textModel) return
     const imagePrompt = generateImage ? [
       chatImagePrompt(content, messagesRef.current),
       ...submittedAttachments.filter(file => file.kind === 'text').map(file => `参考文件：${file.name}\n${file.content.slice(0, 6000)}`),
     ].join('\n\n') : content
-    const previousReply = messagesRef.current.at(-1)
+    const previousReply = (redo ? redo.context.slice(0, redo.context.lastIndexOf(redo.original)) : messagesRef.current).at(-1)
     const confirmingPlan = /^(?:确认(?:规划|方案|生成)?|按(?:此|这个|以上)(?:规划|方案)?(?:生成|制作)?|开始生成)[。！!\s]*$/.test(content)
     const pendingSkillId = confirmingPlan && previousReply?.content?.startsWith('[HTML演示稿规划]') ? previousReply.layoutSkillId : null
     const selectedChatSkill = type === 'strategy'
       ? (pendingSkillId ? activitySkills.find(skill => skill.id === pendingSkillId) : activitySkill.selected)
-      : type === 'chat' && (chatSkill.selected
+      : type === 'chat' && (redo?.skillId ? chatSkill.skills.find(skill => skill.id === redo.skillId) : chatSkill.selected
         || (pendingSkillId ? chatSkill.skills.find(skill => skill.id === pendingSkillId) : automaticChatSkill(chatSkill.skills, content, generateImage ? 'image' : 'chat')))
-    if (pendingSkillId && ['chat', 'strategy'].includes(type) && !selectedChatSkill) {
+    if ((pendingSkillId || redo?.skillId) && ['chat', 'strategy'].includes(type) && !selectedChatSkill) {
       setAttachmentError('原规划所用 Skill 暂不可用，请重新选择 Skill 后确认')
       return
     }
@@ -1899,7 +1907,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     startTask(requestId, startedAt, type === 'strategy' ? { activityContext: { ...activityContext } } : generateImage ? { generatingImage: true } : { layoutSkillId: selectedChatSkill?.id })
     // Clear the composer at submission time so a second task can be composed
     // while this request uploads and is being reviewed.
-    setInput(''); setAttachments([]); setAttachmentError('')
+    if (!redo) { setInput(''); setAttachments([]) }
+    setAttachmentError('')
     if (needsImageUpload) {
       uploadingImageAttachmentsRef.current = true
       setUploadingImages(true)
@@ -1962,7 +1971,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         completed = true
         return
       }
-      const requestMessages = nextMessages.filter((item) => item.role !== 'error').map((item) => {
+      const modelMessages = redo ? [...redo.context.slice(0, redo.context.lastIndexOf(redo.original)), submittedMessage] : nextMessages
+      const requestMessages = modelMessages.filter((item) => item.role !== 'error').map((item) => {
         if (item.role !== 'user' || !item.attachments?.length) return { role: item.role, content: item.content }
         const textFiles = item.attachments.filter((file) => file.kind === 'text')
         // Keep prior answers as conversation context, but only send the
@@ -2052,7 +2062,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
             {type === 'compliance' ? <ComplianceReport content={message.content} brand={message.complianceBrand || conversation?.brand || brand}/> : <AnswerText content={activityVisibleText(displayContent)} trailing={message.pptTaskId ? <span className="ppt-copy-action"><MessageCopyButton content={displayContent}/></span> : null}/>}
             <ActivityHtmlResult content={message.content}/>
             <TextSources sources={message.sources}/>
-            {!message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
+            {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
+              <MessageCopyButton content={message.content} label copyLabel="复制"/>
+              {messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
+            </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
           {presentationPlan && index === messages.length - 1 && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={() => submit('确认规划')} disabled={runningRequests.length > 0}>确认规划，生成 HTML</button><span>也可以直接输入修改意见</span></div>}
           {message.pptTaskId && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={async () => { try { const base = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, ''); const response = await fetch(`${base}/api/ppt-tasks/${encodeURIComponent(message.pptTaskId)}/download`, { headers: { Authorization: `Bearer ${getAuthToken()}` } }); if (!response.ok) throw new Error('下载失败，请重新登录后重试'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = 'editable.pptx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (error) { setAttachmentError(userError(error.message)) } }}><Icon name="file" size={18}/><span>下载 PPT</span></button></div>}
