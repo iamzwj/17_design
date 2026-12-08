@@ -6,15 +6,15 @@
   --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
-  --dp-color-accent: #005bb7;
-  --dp-highlight: #005bb7;
-  --dp-action-hover: color-mix(in srgb, #005bb7 82%, black);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: color-mix(in srgb, var(--theme-blue) 15%, white);
 }
 :root[data-theme='dark'][data-accent='blue'] {
-  --dp-color-accent: var(--theme-blue-light);
-  --dp-highlight: var(--theme-blue-light);
-  --dp-action-hover: var(--theme-blue-light);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: var(--theme-selected-surface);
 }
 
@@ -26,15 +26,15 @@
   --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
-  --dp-color-accent: #4e700b;
-  --dp-highlight: #4e700b;
-  --dp-action-hover: color-mix(in srgb, #4e700b 82%, black);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: color-mix(in srgb, var(--theme-blue) 15%, white);
 }
 :root[data-theme='dark'][data-accent='yellow'] {
-  --dp-color-accent: var(--theme-blue-light);
-  --dp-highlight: var(--theme-blue-light);
-  --dp-action-hover: var(--theme-blue-light);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: var(--theme-selected-surface);
 }
 
@@ -46,15 +46,15 @@
   --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
-  --dp-color-accent: #007365;
-  --dp-highlight: #007365;
-  --dp-action-hover: color-mix(in srgb, #007365 82%, black);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: color-mix(in srgb, var(--theme-blue) 15%, white);
 }
 :root[data-theme='dark'][data-accent='green'] {
-  --dp-color-accent: var(--theme-blue-light);
-  --dp-highlight: var(--theme-blue-light);
-  --dp-action-hover: var(--theme-blue-light);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: var(--theme-selected-surface);
 }
 
@@ -66,15 +66,15 @@
   --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
-  --dp-color-accent: #9b4900;
-  --dp-highlight: #9b4900;
-  --dp-action-hover: color-mix(in srgb, #9b4900 82%, black);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: color-mix(in srgb, var(--theme-blue) 15%, white);
 }
 :root[data-theme='dark'][data-accent='orange'] {
-  --dp-color-accent: var(--theme-blue-light);
-  --dp-highlight: var(--theme-blue-light);
-  --dp-action-hover: var(--theme-blue-light);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: var(--theme-selected-surface);
 }
 
@@ -86,15 +86,15 @@
   --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
-  --dp-color-accent: #002a20;
-  --dp-highlight: #002a20;
-  --dp-action-hover: color-mix(in srgb, #002a20 82%, black);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: color-mix(in srgb, var(--theme-blue) 15%, white);
 }
 :root[data-theme='dark'][data-accent='forest'] {
-  --dp-color-accent: var(--theme-blue-light);
-  --dp-highlight: var(--theme-blue-light);
-  --dp-action-hover: var(--theme-blue-light);
+  --dp-color-accent: var(--theme-blue);
+  --dp-highlight: var(--theme-blue);
+  --dp-action-hover: var(--theme-blue);
   --dp-selected: var(--theme-selected-surface);
 }
 .accent-theme-row .theme-menu-label {
