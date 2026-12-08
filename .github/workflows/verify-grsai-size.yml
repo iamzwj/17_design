@@ -1,0 +1,41 @@
+name: Verify GRSAI image dimensions
+on: workflow_dispatch
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      API_KEY: ${{ secrets.GRSAI_API_KEY }}
+      API_BASE: ${{ secrets.GRSAI_BASE_URL }}
+    steps:
+      - run: python3 -m pip install Pillow
+      - run: |
+          python3 - <<'PY'
+          import concurrent.futures, io, json, os, urllib.request, urllib.error
+          from PIL import Image
+          def test(model):
+              body = dict(model=model, prompt='A blue circle centered on a plain white background', images=[], aspectRatio='1152x960', quality='low', replyType='json')
+              base = (os.environ.get('API_BASE') or 'https://grsaiapi.com').rstrip('/')
+              req = urllib.request.Request(base+'/v1/api/generate', json.dumps(body).encode(), {'Authorization':'Bearer '+os.environ['API_KEY'],'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=300) as response:
+                      raw = response.read().decode()
+                  try: data=json.loads(raw)
+                  except ValueError: data=json.loads([l[5:].strip() for l in raw.splitlines() if l.startswith('data:') and '[DONE]' not in l][-1])
+                  layers=[data]+[data[k] for k in ('data','result') if isinstance(data.get(k),dict)]
+                  urls=[item['url'] for layer in layers for item in (layer.get('results') or []) if isinstance(item,dict) and item.get('url')]
+                  urls.extend(layer['url'] for layer in layers if layer.get('url'))
+                  if not urls:
+                      print(model, 'no image', [(layer.get('status'),layer.get('code')) for layer in layers], flush=True)
+                      return
+                  with urllib.request.urlopen(urls[0],timeout=25) as response:
+                      size=Image.open(io.BytesIO(response.read())).size
+                  print(model, 'requested 1152x960; actual %sx%s' % size, flush=True)
+              except urllib.error.HTTPError as e:
+                  print(model, 'HTTP', e.code, flush=True)
+              except Exception as e:
+                  print(model, type(e).__name__, flush=True)
+          with concurrent.futures.ThreadPoolExecutor(2) as pool:
+              list(pool.map(test,['gpt-image-2','gpt-image-2.5']))
+          PY
