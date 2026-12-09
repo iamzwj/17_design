@@ -517,8 +517,9 @@ function AnswerText({ content, trailing, diagrams = true }) {
   })}</div>
 }
 
-export function ActivityAnswer({ content, sources }) {
+export function ActivityAnswer({ content, sources, htmlAction }) {
   const { before, title, answer, after } = splitActivityAnswer(activityVisibleText(content))
+  const copyContent = [title, answer].filter(Boolean).join('\n\n')
   return <div className="activity-answer">
     {before && <div className="activity-answer-notes"><AnswerText content={before}/></div>}
     {(title || answer) && <div className="activity-answer-layout">
@@ -526,7 +527,7 @@ export function ActivityAnswer({ content, sources }) {
         {title && <h3 className="activity-answer-header">{title}</h3>}
         {answer && <AnswerText content={answer}/>}
       </section>
-      <MessageCopyButton content={[title, answer].filter(Boolean).join('\n\n')} copyLabel="复制正式答案"/>
+      {!htmlAction && <MessageCopyButton content={copyContent} copyLabel="复制正式答案"/>}
     </div>}
     {after && <section className="activity-answer-notes" aria-label="建议与说明">
       <h3>建议与说明</h3>
@@ -534,6 +535,10 @@ export function ActivityAnswer({ content, sources }) {
     </section>}
     <ActivityHtmlResult content={content}/>
     <TextSources sources={sources}/>
+    {htmlAction && <div className="chat-reply-actions">
+      {htmlAction}
+      {copyContent && <MessageCopyButton content={copyContent} label copyLabel="复制正式答案"/>}
+    </div>}
   </div>
 }
 
@@ -2090,22 +2095,21 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         const displayContent = presentationPlan ? message.content.replace(/^\[HTML演示稿规划\]\s*/, '').replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '').trimEnd() : message.content
         const priorRequest = type === 'chat' ? messages.slice(0, index).findLast(item => item.role === 'user')?.content : ''
         const htmlAction = canWriteStrategyHtml(type, message, priorRequest)
-          ? <button type="button" className="message-copy-button with-label" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}><Icon name="file" size={15}/>写成 HTML</button>
+          ? <button type="button" className="message-copy-button with-label generate-answer-html" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}><Icon name="file" size={15}/>生成 HTML</button>
           : null
         return <div ref={messageRef} className="assistant-turn text-answer has-copy-control" key={index}>
           {message.skillSnapshot?.title && message.skillSnapshot.id !== 'magazine-editorial-layout' && <div className="task-elapsed">使用 Skill · {skillDisplayName(message.skillSnapshot.title)}</div>}
           {message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
-          {type === 'strategy' ? <ActivityAnswer content={displayContent} sources={message.sources}/> : <>
+          {type === 'strategy' ? <ActivityAnswer content={displayContent} sources={message.sources} htmlAction={htmlAction}/> : <>
             {type === 'compliance' ? <ComplianceReport content={message.content} brand={message.complianceBrand || conversation?.brand || brand}/> : <AnswerText content={activityVisibleText(displayContent)} trailing={message.pptTaskId ? <span className="ppt-copy-action"><MessageCopyButton content={displayContent}/></span> : null}/>}
             <ActivityHtmlResult content={message.content}/>
             <TextSources sources={message.sources}/>
             {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
-              <MessageCopyButton content={message.content} label copyLabel="复制"/>
               {htmlAction}
+              <MessageCopyButton content={message.content} label copyLabel="复制"/>
               {!message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
             </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
-          {type === 'strategy' && htmlAction && <div className="chat-reply-actions">{htmlAction}</div>}
           {presentationPlan && index === messages.length - 1 && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={() => submit('确认规划')} disabled={runningRequests.length > 0}>确认规划，生成 HTML</button><span>也可以直接输入修改意见</span></div>}
           {message.pptTaskId && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={async () => { try { const base = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, ''); const response = await fetch(`${base}/api/ppt-tasks/${encodeURIComponent(message.pptTaskId)}/download`, { headers: { Authorization: `Bearer ${getAuthToken()}` } }); if (!response.ok) throw new Error('下载失败，请重新登录后重试'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = 'editable.pptx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (error) { setAttachmentError(userError(error.message)) } }}><Icon name="file" size={18}/><span>下载 PPT</span></button></div>}
           {imageRecords && <ActivityImageResults records={imageRecords} onRetry={activityImages.retry}/>}
