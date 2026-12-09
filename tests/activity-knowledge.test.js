@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import express from 'express'
 import { installKnowledge } from '../server/knowledge/index.js'
+import { activityWebSearch, cleanActivityCitations } from '../server/activityText.js'
 import { rankMarketingDocuments } from '../server/knowledge/marketing.js'
 
 test('cross-year retrieval keeps winter campaign separate from Spring Festival and summer', () => {
@@ -46,6 +47,18 @@ test('activity generation loads marketing evidence AND identity rules, keeps pag
     const trace = JSON.parse(kb.db.prepare('SELECT json FROM traces WHERE id=?').get(result.id).json)
     assert.ok(trace.contextBrandIds.includes(marketing.id))
     assert.ok(trace.contextBrandIds.includes(yanxuan.id))
+    const springId = await publish(marketing.id, '2025年3月春季时节GO', '社区活动：风筝和春游。')
+    const summerId = await publish(marketing.id, '2026年7-8月冰爽节', '社区活动：夏日清凉。')
+    const neutralId = await publish(marketing.id, '社区活动执行清单', '社区活动：签到、物料和现场秩序。')
+    const seasonPlan = (prompt) => kb.prepare(user, { messages: [{ role: 'user', content: prompt }], activityContext: { enabled: true } }, 'text')
+    const spring = await seasonPlan('春季踏青社区活动')
+    assert.ok(spring.sources.some(source => source.documentId === springId))
+    assert.ok(spring.sources.some(source => source.documentId === neutralId))
+    assert.ok(!spring.sources.some(source => source.documentId === summerId))
+    const summer = await seasonPlan('暑期冰爽节社区活动')
+    assert.ok(summer.sources.some(source => source.documentId === summerId))
+    assert.ok(!summer.sources.some(source => source.documentId === winterId))
+
     const noIdentity = await kb.prepare(user, { ...input, activityContext: { enabled: true, identity: '朴邻' } }, 'text')
     assert.match(noIdentity.prompt, /未检索到朴邻的已发布规范/)
     const disabled = await kb.prepare(user, { ...input, activityContext: { enabled: false } }, 'text')
@@ -75,4 +88,53 @@ test('activity context retains a large brand rule set and trims optional marketi
   assert.ok(trace.retrieved.length > 0, 'available capacity should retain relevant marketing evidence')
   assert.ok(trace.retrieved.length < chunks.length)
   assert.match(result.prompt, /本次选用1份/)
+})
+
+test('activity recall ranks spring, renewal and B2B cooperation above unrelated summer campaigns', () => {
+  const titles = ['2026年社区冰爽节', '2025年3月春季时节GO', '2024年智能焕新节', '2025年B端早餐联名试点', '2026年春节年货节']
+  for (const [query, expected] of [
+    ['写春季踏青方案，参考春季时节GO', titles[1]],
+    ['策划智能焕新和家政获客', titles[2]],
+    ['设计B端联名和社商合作', titles[3]],
+  ]) {
+    const ranked = rankMarketingDocuments(titles.map(title => ({ title })), query, new Date('2026-01-01'))
+    assert.equal(ranked[0].title, expected)
+    assert.equal(ranked[0].topic, true)
+    assert.equal(ranked.find(doc => doc.title === titles[0]).topic, false)
+  }
+})
+
+test('summer activity search narrows the query and drops winter sports sources', async () => {
+  const cool = { title: '社区夏夜纳凉服务', content: '冰饮和遮阳', url: 'https://example.test/cool' }
+  const winter = { title: '社区冰雪嘉年华', content: '', url: 'https://example.test/winter' }
+  const buried = { title: '社区活动', content: '包含旱地冰壶和冬奥体验', url: 'https://example.test/sports' }
+  const search = async query => {
+    assert.match(query, /^社区活动 夏季消暑 社区纳凉$/)
+    return { available: true, sources: [winter, cool, buried] }
+  }
+  assert.deepEqual(await activityWebSearch(search, '社区活动', '暑期社区冰爽节'), { available: true, sources: [cool] })
+  assert.deepEqual(await activityWebSearch(async query => {
+    assert.equal(query, '冬奥社区活动')
+    return { available: true, sources: [winter] }
+  }, '冬奥社区活动'), { available: true, sources: [winter] })
+})
+
+test('activity citation cleanup preserves Markdown syntax and machine-readable content', () => {
+  const markup = [
+    '| 数量 | [1](https://example.test/guide) |',
+    '1. 保留清单编号和 [文档名 v1][guide]',
+    '参考 [4]，详见 `items[1]`。',
+    '[guide]: https://example.test/guide',
+    '[4]: https://example.test/numbered',
+    '~~~json',
+    '{"data":[1, 2, 4, 5],"label":"[文档名 v1]"}',
+    '~~~',
+    '```html',
+    '<span>[1] [文档名 v1]</span>',
+    '```',
+    '<!-- dgen-deck:{"slides":[1, 2, 4, 5]} -->',
+  ].join('\n')
+  const result = cleanActivityCitations('按要求执行 [1, 2, 4, 5] [文档名 v1]。\n保留动作[1，2、5] [1, 2, 文档名 v1] [执行案 v2 / 第4页]。\n' + markup)
+  assert.equal(result, '按要求执行。\n保留动作。\n' + markup)
+  assert.equal(cleanActivityCitations('文字[1]\n| 数据 [2] | [5](https://example.test) |'), '文字\n| 数据 | [5](https://example.test) |')
 })

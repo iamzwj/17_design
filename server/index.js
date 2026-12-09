@@ -1,3 +1,4 @@
+import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
@@ -1355,7 +1356,7 @@ function webSourcesPrompt(sources, available = true) {
   const dateContext = `当前中国标准时间日期为${shanghaiDate()}。凡是回答、图表或图片中出现“今天”、日期、星期或未来日期，必须以此日期和本次联网资料的时间为准，绝不能使用静态示例、旧日期或自行猜测的日期。`
   if (!available) return `${dateContext}\n\n当前未配置通用联网搜索，无法获取实时网页资料。若用户询问时效性信息，请明确说明目前不能完成实时检索，不要猜测或编造。`
   if (!sources.length) return `${dateContext}\n\n已执行联网检索，但没有找到足够可靠的结果。请明确说“联网检索未找到可靠结果”，不要说自己没有联网搜索工具，也不要编造实时信息。`
-  return `${dateContext}\n\n已完成联网检索。以下是本次检索到的实时资料，必须优先基于这些资料作答；不要声称自己无法联网搜索或没有实时搜索工具。若资料之间有差异，请说明差异。不要捏造来源中没有的信息。不要输出 URL 或来源编号。先直接回答问题，用 **粗体** 标出最关键的事实或数字；有多个要点时使用简短列表，内容复杂时用简短标题分组。不要为了排版增加无依据的信息。\n\n${sources.map((source, index) => `[${index + 1}] ${source.title}\n${source.url}\n${source.content}`).join('\n\n')}`
+  return `${dateContext}\n\n已完成联网检索。以下是本次检索到的实时资料，必须优先基于这些资料作答；不要声称自己无法联网搜索或没有实时搜索工具。若资料之间有差异，请说明差异。不要捏造来源中没有的信息。按当前提问的季节、城市与业务场景筛选网页。若季节矛盾（如暑期活动收到冬季冰雪项目），必须舍弃该条网页信息，不得写入方案。提及依据只用自然语言写文档名或机构名。禁止输出 URL、行内角标或内部标签，例如 [1]、[1, 2, 5]、[文档名 v1]。先直接回答问题，用 **粗体** 标出最关键的事实或数字；有多个要点时使用简短列表，内容复杂时用简短标题分组。不要为了排版增加无依据的信息。\n\n${sources.map((source, index) => `[${index + 1}] ${source.title}\n${source.url}\n${source.content}`).join('\n\n')}`
 }
 
 function completionText(data) {
@@ -1466,7 +1467,13 @@ async function handleTextCompletion(req, res, next) {
       if (context) knowledge.finish(context.id, { status: 'succeeded', completedAt: new Date().toISOString() })
       return res.json({ content, sources: weather.sources, skillApplied: false })
     }
-    const webResult = webSearch ? await searchWeb(searchQueryFromMessages(messages, searchQuery)) : { available: true, sources: [] }
+    const activity = req.body.activityContext || req.body.knowledge?.activityContext
+    let webResult = { available: true, sources: [] }
+    if (webSearch) {
+      const webQuery = searchQueryFromMessages(messages, searchQuery)
+      const activityQuery = activity && [searchQueryFromMessages(messages), activity.campaign, activity.dates].filter(Boolean).join(' ')
+      webResult = activity ? await activityWebSearch(searchWeb, webQuery, activityQuery) : await searchWeb(webQuery)
+    }
     const sources = [...webResult.sources, ...(context?.sources || [])]
     const combinedSystemPrompt = [systemPrompt, webSearch ? webSourcesPrompt(webResult.sources, webResult.available) : '', context?.prompt].filter(Boolean).join('\n\n')
     // Preserve full brand policies; the retrieval layer budgets optional references.
@@ -1614,6 +1621,7 @@ async function handleTextCompletion(req, res, next) {
       content = content.replace(/<html\b[^>]*>/i, '$&<!-- dgen-magazine-report -->')
     }
     if (htmlBrand) content = embedHtmlBrand(content, htmlBrand)
+    if (activity) content = cleanActivityCitations(content)
     if (context) knowledge.finish(context.id, { status: 'succeeded', model: data.model, completedAt: new Date().toISOString(), requestId: req.body.requestId || null })
     res.json({ content, sources, knowledgeTraceId: context?.id || null, usage: data.usage || null, model: data.model, skillApplied: Boolean(directHtml) || appliedChatSkill || (confirmed && Boolean(skill)) })
   } catch (error) {
