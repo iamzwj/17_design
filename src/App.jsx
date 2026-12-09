@@ -1,4 +1,4 @@
-import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
+import { HTML_BRIEF_PROMPT, HTML_PRESENTATION_SHORTCUT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { canWriteStrategyHtml, strategyHtmlRequest, STRATEGY_HTML_SKILL } from './strategyHtml.js'
 import { extractPresentation } from './htmlPresentation.js'
 import { useImageDownload } from './useImageDownload.js'
@@ -1557,7 +1557,7 @@ function extractChatHtmlBody(source) {
 const isChatHtmlFile = (file) => /\.html?$/i.test(file.name) || file.type === 'text/html'
 
 const NEW_CHAT_SHORTCUTS = [
-  { prompt: '帮我做 HTML 演示文稿', detail: '整理内容并规划逐页结构' },
+  { prompt: HTML_PRESENTATION_SHORTCUT, detail: '输入主题或上传材料' },
   { prompt: '帮我生成品牌社区营销方案', detail: '按品牌和社区场景策划', skillId: 'community-proposal-generator' },
   { prompt: '帮我把图片转成可编辑 PPT', detail: '接着上传一张参考图片', skillId: 'image-to-editable-ppt' },
 ]
@@ -2064,7 +2064,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           {NEW_CHAT_SHORTCUTS.map(({ prompt, detail, skillId }) => <button type="button" key={prompt} onClick={() => {
             setInput(prompt)
             chatSkill.select(skillId || '')
-            setAttachmentError('')
+            setAttachmentError(!attachments.length && needsHtmlBrief(prompt) ? HTML_BRIEF_PROMPT : '')
             chatInputRef.current?.focus()
           }}>
             <strong>{prompt}</strong>
