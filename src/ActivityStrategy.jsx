@@ -41,10 +41,97 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
   }, [identity])
   const missingIdentity = identity && (!ACTIVITY_IDENTITIES.includes(identity) ||
     (identityStatus?.identity === identity && identityStatus.status === 'missing'))
+  const month = new Date().getMonth() + 1
+  const SEASONAL_SHORTCUTS = [
+    {
+      name: '跨年营销', months: [11, 12, 1], tag: '当期筹备 · 跨年档', campaign: '跨年营销', format: 'strategy',
+      note: brandScope ? `提前筹备${brandScope}跨年/年终福利活动` : '参考去年年终福利节，提前筹备跨年营销',
+      prompt: `请结合${brandScope || '往年年终福利节/跨年营销'}资料，为【项目名称】筹划一场跨年迎新活动：时间【12月底/元旦】，预计到场【50组】，总预算【5000元】以内，输出活动主题、核心玩法、管家分工与物料清单。`,
+    },
+    {
+      name: '春节社区营销', months: [12, 1, 2], tag: '当期筹备 · 春节档', campaign: '春节营销', format: 'strategy',
+      note: brandScope ? `提前筹备${brandScope}春节年味与便民活动` : '结合春节档期资料，策划年味市集与邻里互动',
+      prompt: `请结合${brandScope || '往年春节营销'}资料，为【项目名称】策划一场春节社区活动：时间【腊月/正月初五前】，目标人群【留守/返乡家庭】，预算【5000元】以内，重点设计有年味且易执行的互动环节。`,
+    },
+    {
+      name: '春季时节GO', months: [1, 2, 3], tag: '当期筹备 · 春季档', campaign: '春季时节GO', format: 'strategy',
+      note: brandScope ? `提前筹备${brandScope}春季踏青与焕新活动` : '参考春季时节GO执行方案，策划踏青市集与春季互动',
+      prompt: `请结合${brandScope || '春季时节GO'}资料，为【项目名称】策划一场春季社区活动：时间【3月周末】，人数【50组】，预算【5000元】以内，包含主题玩法、宣传节奏与执行分工。`,
+    },
+    {
+      name: '健康居住节', months: [3, 4, 5], tag: '当期筹备 · 居住节', campaign: '健康居住节', format: 'strategy',
+      note: '参考往期健康居住节策划与复盘，优化居住焕新与服务体验',
+      prompt: `请结合${brandScope || '健康居住节'}策划及复盘资料，为【项目名称】制定一场健康居住主题活动，重点突出服务承诺落地与有效咨询转化，并控制单项目执行成本。`,
+    },
+    {
+      name: '社区冰爽节', months: [5, 6, 7, 8], tag: '当期筹备 · 暑期档', campaign: '社区冰爽节', format: 'strategy',
+      note: brandScope ? `提前筹备${brandScope}暑期清凉主题活动` : '参考暑期社区冰爽节资料，策划夏夜纳凉与亲子互动',
+      prompt: `请结合${brandScope || '社区冰爽节'}资料，为【项目名称】策划一场暑期纳凉活动：时间【7-8月傍晚】，预计【50组】家庭，预算【5000元】以内，含物料预算与防暑安全预案。`,
+    },
+    {
+      name: '朴里节', months: [7, 8, 9], tag: '当期筹备 · 9月朴里节', campaign: '朴里节', format: 'strategy',
+      note: brandScope ? `提前筹备${brandScope}9月朴里节联动方案` : '提前2个月筹备9月朴里节，参考历届策划与复盘经验',
+      prompt: `请结合${brandScope || '历届朴里节策划与复盘'}资料，为【项目名称】制定9月朴里节落地方案：说明今年保留的高效动作、需规避的往期问题，以及邻里互动与传播安排。`,
+    },
+    {
+      name: '智能焕新节', months: [9, 10], tag: '当期筹备 · 焕新档', campaign: '智能焕新节', format: 'strategy',
+      note: '参考智能焕新节资料，策划社区局改/智能服务体验与引流',
+      prompt: `请结合${brandScope || '智能焕新节'}资料，为【项目名称】策划一场秋季焕新引流活动，明确到场体验动线与后续跟进转化动作。`,
+    },
+  ]
+  const EVERGREEN_SHORTCUTS = [
+    {
+      name: '小预算落地策划', campaign: '小预算节点活动', format: 'strategy',
+      tag: brandScope ? `常驻 · ${brandScope}控预算` : '常驻场景 · 控预算',
+      note: '单项目 3000–5000 元内，含排期、管家分工与物料明细',
+      prompt: `请结合${brandScope || '营销活动'}资料，为【项目名称】做一份单项目小预算落地方案：时间【本周末】，预计到场【50组】，总预算严格控制在【5000元】以内，包含筹备排期、管家分工、物料预算明细和应急预案。`,
+    },
+    {
+      name: '复盘优化与迭代', campaign: '复盘优化与迭代', format: 'strategy',
+      tag: brandScope ? `常驻 · ${brandScope}提产效` : '常驻场景 · 提产效',
+      note: '结合往期复盘与产效数据，梳理保留动作、废止项与积分闭环',
+      prompt: `请结合往期${brandScope ? brandScope + '活动' : '健康居住节/朴里节'}结案复盘经验，分析当前【活动名称/方向】哪些动作值得保留、哪些高耗低效动作建议废止，并设计一套可落地的积分/转化闭环方案。`,
+    },
+    {
+      name: '引流转化与合规', campaign: '服务引流与合规', format: 'strategy',
+      tag: brandScope ? `常驻 · ${brandScope}防踩线` : '常驻场景 · 防踩线',
+      note: '便民/市集带咨询、勘查或租售转化，自动加载广告与品牌规范',
+      prompt: `请为${brandScope || '【研选家/朴邻/万科物业】'}策划一场社区便民引流活动，核心目标是把现场人流转化为【有效咨询/上门勘查/租售留资】，请同时按品牌与社区广告规范列出物料及宣传红线自查表。`,
+    },
+  ]
+  const shortcuts = [
+    ...SEASONAL_SHORTCUTS.filter(card => card.months.includes(month)).slice(0, 2),
+    ...EVERGREEN_SHORTCUTS,
+  ].slice(0, 4)
+
+  function selectShortcut({ campaign, format, prompt }) {
+    if (value.campaign === campaign) {
+      change({ campaign: '' })
+      return
+    }
+    change({ campaign, format, enabled: true })
+    onPrompt(prompt)
+  }
+
   return <div className={`activity-strategy ${compact ? 'compact' : ''}`}>
-    {!compact && <><div className="activity-section-heading"><b>历史活动参考</b><span>选择参考方向，不代表当前正在开展；也可直接描述需求，{brandScope ? `由 AI 检索${brandScope}知识库` : '由 AI 检索营销活动资料'}</span></div><div className="activity-shortcuts">
-      {[['跨年营销', brandScope || '历史同期参考', brandScope ? `为${brandScope}筹划跨年营销` : '参考去年年终福利节，筹划新的跨年营销'], ['社区冰爽节', brandScope || '历史活动参考', brandScope ? `为${brandScope}筹划社区暑期活动` : '参考暑期策划，结合当前需求调整']].map(([name, tag, note]) => <button type="button" key={name} aria-pressed={value.campaign === name} onClick={() => change({ campaign: value.campaign === name ? '' : name, enabled: true })}><span>{tag}</span><h3>{name}<Icon name={value.campaign === name ? 'check' : 'chevron'} size={17}/></h3><p>{note}</p></button>)}
-    </div></>}
+    {!compact && <>
+      <div className="activity-section-heading">
+        <b>常用策划场景</b>
+        <span>{brandScope
+          ? `当期档期提前2个月自动推荐，常驻场景自动检索${brandScope}知识库`
+          : '当期档期提前2个月自动推荐，常驻场景随时可用；也可直接描述需求'}</span>
+      </div>
+      <div className="activity-shortcuts">
+        {shortcuts.map(card => {
+          const selected = value.campaign === card.campaign
+          return <button type="button" key={card.campaign} aria-pressed={selected} onClick={() => selectShortcut(card)}>
+            <span>{card.tag}</span>
+            <h3>{card.name}<Icon name={selected ? 'check' : 'chevron'} size={17}/></h3>
+            <p>{card.note}</p>
+          </button>
+        })}
+      </div>
+    </>}
     <div className="activity-context-row">{brandScope ? <span className="model-chip">业务身份 · {brandScope}</span> : <ComposerSelect label="业务身份" value={value.identity} placeholder="身份 · 自动识别" options={ACTIVITY_IDENTITIES.map(x => ({ value: x, label: x || '根据需求识别身份' }))} onChange={identity => change({ identity })}/>}<label className="activity-scope"><Icon name="person" size={14}/><input aria-label="属地与执行范围" value={value.scope} maxLength={100} placeholder="属地与范围，如武汉幸福社" onChange={e => change({ scope: e.target.value })}/></label>{value.campaign && <button className="activity-selected" type="button" onClick={() => change({ campaign: '' })}>{value.campaign}<Icon name="x" size={12}/></button>}</div>
     {missingIdentity && <p className="activity-color-warning" role="status">当前未找到{identity}已发布的品牌规范，生成方案时请核对品牌口径。</p>}
     <details className="activity-brief"><summary>活动要求<span>时间、人群、预算与目标 · 选填</span></summary><div className="activity-brief-fields">{[['dates', '活动时间', '如12月20日，14:00—17:00'], ['audience', '目标人群', '如本社区亲子家庭，约50组'], ['budget', '预算上限', '如总预算5000元，含物料'], ['goal', '活动目标', '如到场人数、有效咨询或预约']].map(([field, label, placeholder]) => <label key={field}><span>{label}</span><input value={value[field] || ''} maxLength={200} placeholder={placeholder} onChange={event => change({ [field]: event.target.value })}/></label>)}</div></details>
