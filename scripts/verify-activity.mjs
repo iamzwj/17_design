@@ -5,19 +5,32 @@ import express from 'express'
 import { collectMaiziStream } from '../server/maiziStream.js'
 import { LANGUAGE_MODELS } from '../server/languageModels.js'
 import Database from 'better-sqlite3'
+import { readMarketingImport } from '../server/knowledge/marketing.js'
 import { installKnowledge } from '../server/knowledge/index.js'
 
 const root = process.env.DIEFA_DATA_DIR || path.resolve('data')
 const file = path.join(root, 'knowledge', 'knowledge.sqlite')
+const publicBundle = readMarketingImport()
+const restrictedBundle = readMarketingImport(process.env.HAPPINESS_KNOWLEDGE_KEY || '', 'happiness-marketing.enc', 'dgen-happiness-v1')
+const expected = new Map([
+  ...(publicBundle?.documents || []).map(doc => [`marketing-source-${doc.sha256.slice(0, 24)}`, null]),
+  ...(restrictedBundle?.documents || []).map(doc => [`marketing-source-${doc.sha256.slice(0, 24)}`, ['happiness', 'marketing']]),
+])
+if (!expected.size) throw new Error('未配置营销知识库导入包')
 const read = new Database(file, { readonly: true })
 try {
   for (let attempt = 0; ; attempt++) {
-    const docs = read.prepare("SELECT json FROM documents WHERE id LIKE 'marketing-source-%'").all().map(r => JSON.parse(r.json)).filter(d => !d.deletedAt)
+    const docs = read.prepare("SELECT json FROM documents WHERE id LIKE 'marketing-source-%'").all().map(r => JSON.parse(r.json)).filter(d => !d.deletedAt && expected.has(d.id))
     const versions = read.prepare('SELECT json FROM versions').all().map(r => JSON.parse(r.json))
     const failed = docs.map(d => versions.find(v => v.id === d.latestVersionId)).filter(v => v?.status === 'failed')
     if (failed.length) throw new Error(`营销资料入库失败：${failed.map(v => v.error).join('; ')}`)
-    if (docs.length === 14 && docs.every(d => d.publishedVersionId)) { console.log('Marketing knowledge: 14 text-layer documents published with source page references.'); break }
-    if (attempt >= 90) throw new Error(`营销资料仍未就绪：${docs.filter(d => d.publishedVersionId).length}/14`)
+    for (const doc of docs) {
+      const actual = doc.allowedIdentities ? [...doc.allowedIdentities].sort().join(',') : null
+      if (actual !== (expected.get(doc.id)?.join(',') || null)) throw new Error('营销资料访问范围与导入清单不一致')
+    }
+    const publishedCount = docs.filter(d => d.publishedVersionId).length
+    if (publishedCount === expected.size) { console.log(`Marketing knowledge: ${publishedCount} expected documents published with verified access scopes.`); break }
+    if (attempt >= 90) throw new Error(`营销资料仍未就绪：${publishedCount}/${expected.size}`)
     await new Promise(r => setTimeout(r, 2000))
   }
 } finally { read.close() }
