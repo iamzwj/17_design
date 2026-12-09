@@ -102,7 +102,12 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
 
   return <div className={`activity-strategy ${compact ? 'compact' : ''}`}>
     {!compact && <>
-      <div className="activity-section-heading"><b>常用策划场景</b></div>
+      <div className="activity-section-heading">
+        <b>常用策划场景</b>
+        <span>{brandScope
+          ? `当期档期提前2个月自动推荐，常驻场景自动检索${brandScope}知识库`
+          : '当期档期提前2个月自动推荐，常驻场景随时可用；也可直接描述需求'}</span>
+      </div>
       <div className="activity-shortcuts">
         {shortcuts.map(card => {
           const selected = value.campaign === card.campaign

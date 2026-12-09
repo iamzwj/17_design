@@ -166,10 +166,11 @@
 
 .activity-shortcuts > button {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  min-height: 108px;
+  gap: 14px;
   cursor: pointer;
 }
 .activity-shortcuts > button:hover {
@@ -181,6 +182,7 @@
   outline-offset: 3px;
 }
 .activity-shortcuts > button > .activity-shortcut-action {
+  align-self: flex-end;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -191,4 +193,4 @@
   font-size: var(--dp-typography-label, 12px);
   line-height: 1.4;
 }
-.activity-shortcuts > button > h3 { margin: 0; }
+.activity-shortcuts > button > h3 { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
