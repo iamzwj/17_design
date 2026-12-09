@@ -1,5 +1,5 @@
 import { htmlBrandAccent } from '../htmlBrand.js'
-import { seedMarketingDocuments, prepareActivityContext } from './marketing.js'
+import { seedMarketingDocuments, prepareActivityContext, canReadMarketingDocument, shouldUseHappinessReferences } from './marketing.js'
 import { documentProgress } from './progress.js'
 import { processPagePool, VISION_LIMITS } from './pagePool.js'
 import { KNOWLEDGE_MAX_FILE_BYTES, KNOWLEDGE_FILE_EXTENSIONS, KNOWLEDGE_FILE_FORMATS } from '../../shared/knowledgeUpload.js'
@@ -83,7 +83,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   }
   function document(user, documentId, role = 'view') {
     const doc = get('documents', documentId)
-    if (!doc || doc.deletedAt) fail('资料不存在', 404)
+    if (!doc || doc.deletedAt || !canReadMarketingDocument(user, doc)) fail('资料不存在', 404)
     const brand = access(user, doc.brandId, role)
     return { doc, brand, level: level(user, brand) }
   }
@@ -313,11 +313,11 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   })
   route('get', '/documents', auth, (req, res) => {
     const brand = access(req.user, req.query.brandId), permission = level(req.user, brand)
-    const docs = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && (permission >= 2 || d.publishedVersionId)).map((d) => ({ ...d, version: visibleVersion(d, permission), publishedVersion: get('versions', d.publishedVersionId) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const docs = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && canReadMarketingDocument(req.user, d) && (permission >= 2 || d.publishedVersionId)).map((d) => ({ ...d, version: visibleVersion(d, permission), publishedVersion: get('versions', d.publishedVersionId) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     const seenJobs = new Set()
     const jobs = permission >= 2 ? all('jobs').filter((j) => j.brandId === brand.id).reverse().filter((j) => {
       const version = get('versions', j.versionId), doc = version && get('documents', version.documentId)
-      if (!doc || doc.deletedAt || doc.latestVersionId !== version.id) return false
+      if (!doc || doc.deletedAt || !canReadMarketingDocument(req.user, doc) || doc.latestVersionId !== version.id) return false
       const key = j.kind === 'vision' ? `vision:${j.analysisId}` : `parse:${version.id}`
       if (seenJobs.has(key)) return false
       seenJobs.add(key)
@@ -533,8 +533,8 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     res.status(202).json({ results })
   })
   const colorPattern = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b|\b(?:RGB|CMYK|PANTONE|HEX)\b|主色|标准色|辅助色|品牌色|品牌颜色|色值|色彩规范/i
-  function colorSources(brandId) {
-    return all('documents').filter((d) => d.brandId === brandId && !d.deletedAt && d.publishedVersionId).flatMap((d) => {
+  function colorSources(user, brandId) {
+    return all('documents').filter((d) => d.brandId === brandId && !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
       if (!['document', 'rule', 'palette'].includes(v.kind)) return []
       return chunksFor(v.id).filter((c) => c.enabled && colorPattern.test(c.text)).map((c) => ({ documentId: d.id, versionId: v.id, version: v.number, chunkId: c.id, title: v.title, source: c.source, text: c.text, kind: v.kind, fixedColor: true }))
@@ -542,8 +542,8 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   }
   async function htmlBrand(user, brandId) {
     const brand = access(user, brandId)
-    const accent = htmlBrandAccent(colorSources(brand.id))
-    const logos = generationAssets(brand).filter(asset => asset.kind === 'logo')
+    const accent = htmlBrandAccent(colorSources(user, brand.id))
+    const logos = generationAssets(user, brand).filter(asset => asset.kind === 'logo')
     const asset = logos.find(logo => logo.variant === '彩色') || logos.find(logo => !logo.variant)
     if (!asset) return { accent, logo: null }
     const file = asset.origin === 'document'
@@ -560,8 +560,8 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       .find(candidate => candidate?.name === trace.activity.identity && !candidate.deletedAt)
     return brand ? { ...await htmlBrand(user, brand.id), topRight: true } : null
   }
-  function generationAssets(brand) {
-    const docs = all('documents').filter((d) => d.brandId === brand.id && !d.deletedAt && d.publishedVersionId).flatMap((d) => {
+  function generationAssets(user, brand) {
+    const docs = all('documents').filter((d) => d.brandId === brand.id && !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
       if (!['.png', '.jpg', '.jpeg', '.webp'].includes(v.ext)) return []
       const material = MATERIAL_ASSETS.find((a) => a.id === v.provenance?.materialId)
@@ -571,13 +571,13 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     return [...docs, ...library]
   }
   route('get', '/generation-assets', auth, (req, res) => {
-    const brand = access(req.user, req.query.brandId), colors = colorSources(brand.id)
-    const pendingManual = all('documents').some((d) => d.brandId === brand.id && !d.deletedAt && !d.publishedVersionId && chunksFor(d.latestVersionId).some((c) => c.enabled && colorPattern.test(c.text)))
-    res.json({ assets: generationAssets(brand), colorReady: colors.length > 0, colorSourceCount: new Set(colors.map((c) => c.documentId)).size, colorStatus: colors.length ? '已加载已发布手册的标准色' : pendingManual ? '品牌手册含颜色规范，但尚未发布' : '尚无已发布的颜色规范，请先上传或解析并发布品牌手册' })
+    const brand = access(req.user, req.query.brandId), colors = colorSources(req.user, brand.id)
+    const pendingManual = all('documents').some((d) => d.brandId === brand.id && !d.deletedAt && !d.publishedVersionId && canReadMarketingDocument(req.user, d) && chunksFor(d.latestVersionId).some((c) => c.enabled && colorPattern.test(c.text)))
+    res.json({ assets: generationAssets(req.user, brand), colorReady: colors.length > 0, colorSourceCount: new Set(colors.map((c) => c.documentId)).size, colorStatus: colors.length ? '已加载已发布手册的标准色' : pendingManual ? '品牌手册含颜色规范，但尚未发布' : '尚无已发布的颜色规范，请先上传或解析并发布品牌手册' })
   })
   route('get', '/generation-assets/:id/image', auth, (req, res) => {
     const brand = access(req.user, req.query.brandId)
-    const asset = generationAssets(brand).find((item) => item.id === req.params.id && item.ipType)
+    const asset = generationAssets(req.user, brand).find((item) => item.id === req.params.id && item.ipType)
     if (!asset) fail('IP形象不存在或无权访问', 404)
     const file = asset.origin === 'document'
       ? path.join(originals, get('versions', asset.versionId).file)
@@ -601,7 +601,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     const brand = access(user, brandId)
     query = clean(query, 1000); if (!query) return { results: [], mode }
     if (!['hybrid', 'keyword', 'semantic'].includes(mode)) fail('不支持此检索方式')
-    const candidates = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && d.publishedVersionId).flatMap((d) => {
+    const candidates = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
       return chunksFor(v.id).filter((c) => c.enabled).map((c) => ({ ...c, documentId: d.id, brandId, title: v.title, keywords: v.keywords, versionId: v.id, version: v.number, kind: v.kind, file: Boolean(v.file), image: ['.png', '.jpg', '.jpeg', '.webp'].includes(v.ext) }))
     })
@@ -621,6 +621,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   route('post', '/search', auth, async (req, res) => res.json(await search(req.user, req.body.brandId, req.body.query, req.body.mode)))
   async function prepare(user, input, tool) {
     const activity = input.activityContext || input.knowledge?.activityContext
+      || (tool === 'text' && !input.knowledge?.brandId && shouldUseHappinessReferences(user, input) ? { enabled: true, format: 'strategy' } : null)
     if (activity && ['text', 'image'].includes(tool)) return prepareActivityContext({ user, input, tool, activity, all, get, access, chunksFor, search, prepare, tracePut, finish, id, now, clean, fail })
     let selection = input?.knowledge
     if (tool === 'compliance' && input?.complianceBrand) {
@@ -636,18 +637,18 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     if (!selection?.brandId) return null
     access(user, selection.brandId)
     const brand = get('brands', selection.brandId)
-    const rules = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && d.publishedVersionId).flatMap((d) => {
+    const rules = db.prepare('SELECT json FROM documents WHERE brand_id=?').all(brand.id).map(parse).filter((d) => !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
       return v.kind === 'rule' ? chunksFor(v.id).filter((c) => c.enabled).map((c) => ({ documentId: d.id, versionId: v.id, version: v.number, chunkId: c.id, title: v.title, source: c.source, text: c.text, kind: 'rule' })) : []
     })
-    const colorRules = colorSources(brand.id)
+    const colorRules = colorSources(user, brand.id)
     if (tool === 'image' && selection.enforceBrandColors === true && !colorRules.length) fail('品牌颜色规范尚未发布。请在知识库发布品牌手册后再生成，避免模型自行猜色。', 409)
     for (const c of colorRules) if (!rules.some((r) => r.chunkId === c.chunkId)) rules.push(c)
     const lastUser = [...(input.messages || [])].reverse().find((m) => m.role === 'user')
     const query = clean(input.prompt || input.searchQuery || (typeof lastUser?.content === 'string' ? lastUser.content : (lastUser?.content || []).filter((p) => p.type === 'text').map((p) => p.text).join(' ')), 1000)
     const result = await search(user, brand.id, query)
     const retrieved = result.results.filter((r) => r.kind !== 'rule').slice(0, 5).map((r) => ({ documentId: r.documentId, versionId: r.versionId, version: r.version, chunkId: r.id, title: r.title, source: r.source, text: r.text, kind: r.kind }))
-    const available = tool === 'image' ? generationAssets(brand) : []
+    const available = tool === 'image' ? generationAssets(user, brand) : []
     const requested = Array.isArray(selection.assetIds) ? [...new Set(selection.assetIds)].slice(0, 3) : []
     const assetIds = requested.filter((key) => !available.find((a) => a.id === key)?.ipType)
     if (tool === 'image') {
@@ -727,8 +728,14 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     return result.buffer
   }
   function finish(traceId, patch) { const t = get('traces', traceId); if (t) tracePut({ ...t, ...patch }) }
-  function checkTrace(user, traceId) { const t = get('traces', traceId); if (!t || (t.userId !== user?.id && !isAdmin(user))) fail('调用记录不存在', 404); access(user, t.brandId); for (const brandId of t.contextBrandIds || []) access(user, brandId); return t }
-  route('get', '/traces', auth, (req, res) => { access(req.user, req.query.brandId); res.json({ traces: all('traces').filter((t) => t.brandId === req.query.brandId && (t.userId === req.user.id || isAdmin(req.user))).reverse().slice(0, 100) }) })
+  function canReadTrace(user, trace) {
+    return [...(trace.rules || []), ...(trace.retrieved || []), ...(trace.assets || [])].every(source => {
+      const doc = source.documentId && get('documents', source.documentId)
+      return !doc || canReadMarketingDocument(user, doc)
+    })
+  }
+  function checkTrace(user, traceId) { const t = get('traces', traceId); if (!t || !canReadTrace(user, t) || (t.userId !== user?.id && !isAdmin(user))) fail('调用记录不存在', 404); access(user, t.brandId); for (const brandId of t.contextBrandIds || []) access(user, brandId); return t }
+  route('get', '/traces', auth, (req, res) => { access(req.user, req.query.brandId); res.json({ traces: all('traces').filter((t) => t.brandId === req.query.brandId && canReadTrace(req.user, t) && (t.userId === req.user.id || isAdmin(req.user))).reverse().slice(0, 100) }) })
   route('get', '/traces/:id', auth, (req, res) => res.json({ trace: checkTrace(req.user, req.params.id) }))
   route('get', '/traces/:id/files/:versionId', auth, (req, res) => {
     const t = checkTrace(req.user, req.params.id)

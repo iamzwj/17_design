@@ -4,13 +4,26 @@ import fs from 'node:fs'
 import { createDecipheriv } from 'node:crypto'
 import { splitSections } from './parse.js'
 
-export function readMarketingImport() {
-  const key = process.env.MARKETING_KNOWLEDGE_KEY
+const HAPPINESS_IDENTITIES = Object.freeze(['marketing', 'happiness'])
+const SERVICE_DAY = /便民服务日|银龄(?:健康|服务)日/
+
+export function canReadMarketingDocument(user, document) {
+  return !document.allowedIdentities || document.allowedIdentities.includes(user?.identity)
+}
+
+export function shouldUseHappinessReferences(user, input) {
+  if (!HAPPINESS_IDENTITIES.includes(user?.identity)) return false
+  const last = (input.messages || []).findLast(message => message.role === 'user')
+  const text = input.prompt || last?.content
+  return typeof text === 'string' && SERVICE_DAY.test(text) && /方案|策划|执行/.test(text)
+}
+
+export function readMarketingImport(key = process.env.MARKETING_KNOWLEDGE_KEY, filename = 'department-marketing.enc', aad = 'dgen-marketing-v1') {
   if (!key) return null
   if (!/^[a-f\d]{64}$/i.test(key)) throw new Error('营销知识库导入密钥格式错误')
-  const data = fs.readFileSync(new URL('./imports/department-marketing.enc', import.meta.url))
+  const data = fs.readFileSync(new URL(`./imports/${filename}`, import.meta.url))
   const decipher = createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), data.subarray(0, 12))
-  decipher.setAAD(Buffer.from('dgen-marketing-v1'))
+  decipher.setAAD(Buffer.from(aad))
   decipher.setAuthTag(data.subarray(12, 28))
   const bundle = JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8'))
   if (bundle.schema !== 1 || !Array.isArray(bundle.documents) || bundle.documents.length > 100) throw new Error('营销知识库导入包格式错误')
@@ -36,6 +49,8 @@ export function rankMarketingDocuments(documents, query, date = new Date()) {
   const requestedYear = Number(query.match(/20\d{2}/)?.[0]) || (/去年/.test(query) ? year - 1 : year)
   const crossYear = /跨年|年终|年末|年底/.test(query)
   const topics = [
+    SERVICE_DAY.test(query) && /便民服务日|健康社区迎新季/,
+    /业主主理人|主理人试点/.test(query) && /业主主理人/,
     crossYear && /年终|冬季|跨年|11月|12月|11-12/,
     /春节|迎新春|年货/.test(query) && /春节|迎新春|年货/,
     summerQuery.test(query) && summerTitle,
@@ -60,19 +75,28 @@ export function rankMarketingDocuments(documents, query, date = new Date()) {
 
 export function seedMarketingDocuments({ all, get, listUsers, isAdmin, id, now, docPut, versionPut, queue, transaction }) {
   const bundle = readMarketingImport()
-  if (!bundle) return
+  const scopedBundle = readMarketingImport(process.env.HAPPINESS_KNOWLEDGE_KEY || '', 'happiness-marketing.enc', 'dgen-happiness-v1')
+  if (!bundle && !scopedBundle) return
   const publisher = listUsers().find(isAdmin)
   if (!publisher) throw new Error('营销资料导入需要已注册的知识库管理员')
   const brand = all('brands').find(b => b.name === '营销活动')
-  for (const source of bundle.documents) {
+  const sources = [
+    ...(bundle?.documents || []),
+    ...(scopedBundle?.documents || []).map(source => ({ ...source, allowedIdentities: HAPPINESS_IDENTITIES })),
+  ]
+  for (const source of sources) {
     if (typeof source.name !== 'string' || !Array.isArray(source.pages) || !/^[a-f0-9]{64}$/.test(source.sha256 || '')) throw new Error('营销资料来源校验失败')
     const documentId = `marketing-source-${source.sha256.slice(0, 24)}`
-    if (get('documents', documentId)) continue
+    const existing = get('documents', documentId)
+    if (existing) {
+      if (source.allowedIdentities && !existing.allowedIdentities) docPut({ ...existing, allowedIdentities: source.allowedIdentities })
+      continue
+    }
     const sections = source.pages.map(p => ({ text: String(p.text || ''), source: `第${Number(p.number)}页` }))
     const parts = splitSections(sections)
     const versionId = id(), timestamp = now()
-    const doc = { id: documentId, brandId: brand.id, createdBy: publisher.id, createdAt: timestamp, updatedAt: timestamp, latestVersionId: versionId, publishedVersionId: null }
-    const version = { id: versionId, documentId, brandId: brand.id, title: source.name.replace(/\.(pdf|pptx)$/i, ''), kind: 'document', category: /复盘/.test(source.name) ? '结案复盘' : '策划执行案', keywords: source.name, content: sections.map(p => `[${p.source}] ${p.text}`).join('\n\n'), number: 1, createdBy: publisher.id, createdAt: timestamp, originalName: source.name, sourceSha256: source.sha256, editedChunks: parts, publishRequestedBy: publisher.id, provenance: { type: 'marketing-import', title: source.name, source: '原文件文字层，保留页码；原始PDF/PPTX未上传', sha256: source.sha256 } }
+    const doc = { ...(source.allowedIdentities && { allowedIdentities: source.allowedIdentities }), id: documentId, brandId: brand.id, createdBy: publisher.id, createdAt: timestamp, updatedAt: timestamp, latestVersionId: versionId, publishedVersionId: null }
+    const version = { id: versionId, documentId, brandId: brand.id, title: source.name.replace(/\.(pdf|pptx|html)$/i, ''), kind: 'document', category: /复盘/.test(source.name) ? '结案复盘' : '策划执行案', keywords: source.name, content: sections.map(p => `[${p.source}] ${p.text}`).join('\n\n'), number: 1, createdBy: publisher.id, createdAt: timestamp, originalName: source.name, sourceSha256: source.sha256, editedChunks: parts, publishRequestedBy: publisher.id, provenance: { type: 'marketing-import', title: source.name, source: source.allowedIdentities ? 'HTML 正文提取，原文件未上传' : '原文件文字层，保留页码；原始PDF/PPTX未上传', sha256: source.sha256 } }
     transaction(() => { docPut(doc); versionPut(version); queue(version) })()
   }
 }
@@ -97,7 +121,7 @@ export async function prepareActivityContext({ user, input, tool, activity, all,
   const retrieved = [], candidates = []
   if (activity.enabled && marketing) {
     access(user, marketing.id)
-    for (const d of all('documents').filter(d => d.brandId === marketing.id && !d.deletedAt && d.publishedVersionId)) {
+    for (const d of all('documents').filter(d => d.brandId === marketing.id && !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d))) {
       const v = get('versions', d.publishedVersionId)
       candidates.push({ documentId: d.id, title: v.title, versionId: v.id, version: v.number, kind: v.kind, category: v.category, chunks: chunksFor(v.id).filter(c => c.enabled) })
     }
