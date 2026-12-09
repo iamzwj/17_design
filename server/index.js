@@ -1,3 +1,4 @@
+import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
@@ -1404,6 +1405,12 @@ async function handleTextCompletion(req, res, next) {
     const { messages, systemPrompt, webSearch, searchQuery } = req.body
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: 'messages 不能为空' })
+    }
+    if (req.body.imageAnalysisMode === 'general' && !req.body.activityContext) {
+      const index = messages.findLastIndex(message => message?.role === 'user')
+      if (needsHtmlBrief(messages[index]?.content, messages.slice(0, index))) {
+        return res.json({ content: HTML_BRIEF_PROMPT, sources: [], skillApplied: false })
+      }
     }
     const selectedSkill = req.body.__skill
     if (isImageToPptSkill(selectedSkill)) {

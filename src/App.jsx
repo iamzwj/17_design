@@ -1,3 +1,4 @@
+import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { canWriteStrategyHtml, strategyHtmlRequest, STRATEGY_HTML_SKILL } from './strategyHtml.js'
 import { extractPresentation } from './htmlPresentation.js'
 import { useImageDownload } from './useImageDownload.js'
@@ -1898,9 +1899,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : '请审核我上传的文件。') : '')
     const needsImageUpload = submittedAttachments.some((file) => file.kind === 'image' && file.src?.startsWith('data:image/'))
     if (!content || (needsImageUpload && uploadingImageAttachmentsRef.current)) return
-    if (type === 'chat' && !redo && !submittedAttachments.length && !messagesRef.current.some(message => message.role === 'user')
-      && /^(?:请|请你|帮我|请帮我)?\s*(?:做(?:一份|一个)?|制作|生成|创建)\s*(?:一份|一个)?\s*HTML\s*(?:演示稿|幻灯片|汇报|报告|长页)[。！？.!?\s]*$/i.test(content)) {
-      setAttachmentError('请先输入主题、粘贴正文或上传材料。')
+    if (type === 'chat' && !submittedAttachments.length && needsHtmlBrief(content, redo?.context || messagesRef.current)) {
+      setAttachmentError(HTML_BRIEF_PROMPT)
       return
     }
     if (type === 'chat') {
