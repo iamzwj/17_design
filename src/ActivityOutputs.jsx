@@ -111,6 +111,15 @@ export function activityVisibleText(content) {
   return text.trim()
 }
 
+export function downloadActivityHtml(html, filename = presentationFilename(html, html.includes('<!-- dgen-magazine-report -->') ? 'HTML 长页' : 'HTML 演示稿')) {
+  const url = URL.createObjectURL(new Blob([presentationPreview(html)], { type: 'text/html;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export function ActivityHtmlResult({ content }) {
   const frame = useRef(null)
   const html = extractPresentation(content)
@@ -128,6 +137,6 @@ export function ActivityHtmlResult({ content }) {
       await writable.close()
     } catch (error) { if (error.name !== 'AbortError') download() }
   }
-  function download() { const url = URL.createObjectURL(new Blob([preview], { type: 'text/html;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
+  function download() { downloadActivityHtml(html, filename) }
   return <section className="activity-html-result"><header><b>{title}</b><div><button type="button" onClick={() => frame.current?.requestFullscreen?.()}>{longPage ? '全屏查看' : '全屏播放'}</button><button type="button" onClick={saveAs}>选择位置保存</button></div></header><iframe ref={frame} sandbox={longPage ? "" : "allow-scripts"} allowFullScreen referrerPolicy="no-referrer" title={title + "预览"} srcDoc={preview}/></section>
 }

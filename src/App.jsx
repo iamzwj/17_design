@@ -16,7 +16,7 @@ import { ACCOUNT_IDENTITY_LABELS, scopedBrand, testAccountIdentity } from '../sh
 import { ACTIVITY_ANSWER_INSTRUCTIONS, splitActivityAnswer } from './activityAnswer.js'
 import { readActivityHistory, readConversationSnapshot, restoreConversationRecords, saveConversationSnapshot } from './activityConversations.js'
 import { conversationHistoryRequest } from './api.js'
-import { ActivityHtmlResult, ActivityImageResults, groupActivityImages, useActivityImages, activityContentPages, activityVisibleText } from './ActivityOutputs.jsx'
+import { ActivityHtmlResult, downloadActivityHtml, ActivityImageResults, groupActivityImages, useActivityImages, activityContentPages, activityVisibleText } from './ActivityOutputs.jsx'
 import ActivityStrategy, { ActivityKnowledgePicker, DEFAULT_ACTIVITY } from './ActivityStrategy.jsx'
 import { canonicalImageModel } from '../shared/vibbitImageModels.js'
 import AccentTheme from './AccentTheme.jsx'
@@ -2091,6 +2091,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           <ImageMessage message={message} onPreview={setPreviewImage}/>
           {message.content && message.content !== '如果需要更专业的生图体验请用左侧功能区的【图片创作】功能' && <AnswerText content={message.content}/>}
         </div>
+        const replyHtml = type === 'chat' ? extractPresentation(message.content) : ''
         const presentationPlan = typeof message.content === 'string' && message.content.startsWith('[HTML演示稿规划]')
         const displayContent = presentationPlan ? message.content.replace(/^\[HTML演示稿规划\]\s*/, '').replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '').trimEnd() : message.content
         const priorRequest = type === 'chat' ? messages.slice(0, index).findLast(item => item.role === 'user')?.content : ''
@@ -2106,7 +2107,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
             <TextSources sources={message.sources}/>
             {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
               {htmlAction}
-              <MessageCopyButton content={message.content} label copyLabel="复制"/>
+              {replyHtml ? <button className="message-copy-button with-label" type="button" onClick={() => downloadActivityHtml(replyHtml)}><Icon name="download" size={16}/>下载 HTML</button> : <MessageCopyButton content={message.content} label copyLabel="复制"/>}
               {!message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
             </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
