@@ -164,3 +164,32 @@
   min-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.activity-shortcuts > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.activity-shortcuts > button:hover {
+  border-color: var(--dp-highlight);
+  background: color-mix(in srgb, var(--dp-panel), var(--dp-highlight) 7%);
+}
+.activity-shortcuts > button:focus-visible {
+  outline: 2px solid var(--dp-highlight);
+  outline-offset: 3px;
+}
+.activity-shortcuts > button > .activity-shortcut-action {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  color: var(--dp-highlight);
+  font-size: var(--dp-typography-label, 12px);
+  line-height: 1.4;
+}
+.activity-shortcuts > button > p { margin-bottom: 12px; }

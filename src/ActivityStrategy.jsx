@@ -126,8 +126,12 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
           const selected = value.campaign === card.campaign
           return <button type="button" key={card.campaign} aria-pressed={selected} onClick={() => selectShortcut(card)}>
             <span>{card.tag}</span>
-            <h3>{card.name}<Icon name={selected ? 'check' : 'chevron'} size={17}/></h3>
+            <h3>{card.name}</h3>
             <p>{card.note}</p>
+            <span className="activity-shortcut-action" aria-hidden="true">
+              {selected ? '已选 · 点击取消' : '使用模板'}
+              <Icon name={selected ? 'check' : 'chevron'} size={14}/>
+            </span>
           </button>
         })}
       </div>
