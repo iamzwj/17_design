@@ -13,7 +13,7 @@ import { activityFormatDraft } from './activityDraft.js'
 import { skillDisplayName } from './skillDisplayName.js'
 import { readWorkspaceStorage, writeWorkspaceStorage, workspaceStorageUnavailable } from './workspaceStorage.js'
 import { ACCOUNT_IDENTITY_LABELS, scopedBrand, testAccountIdentity } from '../shared/accountIdentity.js'
-import { ACTIVITY_ANSWER_INSTRUCTIONS, splitActivityAnswer } from './activityAnswer.js'
+import { ACTIVITY_ANSWER_INSTRUCTIONS, activityFormalMarkdown, splitActivityAnswer } from './activityAnswer.js'
 import { readActivityHistory, readConversationSnapshot, restoreConversationRecords, saveConversationSnapshot } from './activityConversations.js'
 import { conversationHistoryRequest } from './api.js'
 import { ActivityHtmlResult, downloadActivityHtml, ActivityImageResults, groupActivityImages, useActivityImages, activityContentPages, activityVisibleText } from './ActivityOutputs.jsx'
@@ -521,7 +521,6 @@ export function ActivityAnswer({ content, sources, htmlAction }) {
   const { before, title, answer, after } = splitActivityAnswer(activityVisibleText(content))
   const copyContent = [title, answer].filter(Boolean).join('\n\n')
   return <div className="activity-answer">
-    {before && <div className="activity-answer-notes"><AnswerText content={before}/></div>}
     {(title || answer) && <div className="activity-answer-layout">
       <section className="activity-answer-card" aria-label={title || '正式答案'}>
         {title && <h3 className="activity-answer-header">{title}</h3>}
@@ -529,12 +528,10 @@ export function ActivityAnswer({ content, sources, htmlAction }) {
       </section>
       {!htmlAction && <MessageCopyButton content={copyContent} copyLabel="复制正式答案"/>}
     </div>}
-    {after && <section className="activity-answer-notes" aria-label="建议与说明">
-      <h3>建议与说明</h3>
-      <AnswerText content={after}/>
-    </section>}
+
     <ActivityHtmlResult content={content}/>
     <TextSources sources={sources}/>
+    {(after || before) && <details className="activity-answer-notes activity-brief"><summary>补充说明</summary><AnswerText content={[before, after].filter(Boolean).join('\n\n')}/></details>}
     {htmlAction && <div className="chat-reply-actions">
       {htmlAction}
       {copyContent && <MessageCopyButton content={copyContent} label copyLabel="复制正式答案"/>}
@@ -1855,7 +1852,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
 
   async function writeStrategyHtml(message) {
     if (!textModel || activeRequestsRef.current.size) return
-    const answer = activityVisibleText(message.content)
+    const answer = activityFormalMarkdown(activityVisibleText(message.content))
     if (!answer) return
     const requestId = crypto.randomUUID()
     const startedAt = new Date().toISOString()
@@ -2098,16 +2095,17 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         const htmlAction = canWriteStrategyHtml(type, message, priorRequest)
           ? <button type="button" className="message-copy-button with-label generate-answer-html" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}><Icon name="file" size={15}/>生成 HTML</button>
           : null
+        const answerBody = htmlAction ? activityFormalMarkdown(activityVisibleText(displayContent)) : activityVisibleText(displayContent)
         return <div ref={messageRef} className="assistant-turn text-answer has-copy-control" key={index}>
           {message.skillSnapshot?.title && message.skillSnapshot.id !== 'magazine-editorial-layout' && <div className="task-elapsed">使用 Skill · {skillDisplayName(message.skillSnapshot.title)}</div>}
           {message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
           {type === 'strategy' ? <ActivityAnswer content={displayContent} sources={message.sources} htmlAction={htmlAction}/> : <>
-            {type === 'compliance' ? <ComplianceReport content={message.content} brand={message.complianceBrand || conversation?.brand || brand}/> : <AnswerText content={activityVisibleText(displayContent)} trailing={message.pptTaskId ? <span className="ppt-copy-action"><MessageCopyButton content={displayContent}/></span> : null}/>}
+            {type === 'compliance' ? <ComplianceReport content={message.content} brand={message.complianceBrand || conversation?.brand || brand}/> : <AnswerText content={answerBody} trailing={message.pptTaskId ? <span className="ppt-copy-action"><MessageCopyButton content={displayContent}/></span> : null}/>}
             <ActivityHtmlResult content={message.content}/>
             <TextSources sources={message.sources}/>
             {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
               {htmlAction}
-              {replyHtml ? <button className="message-copy-button with-label" type="button" onClick={() => downloadActivityHtml(replyHtml)}><Icon name="download" size={16}/>下载 HTML</button> : <MessageCopyButton content={message.content} label copyLabel="复制"/>}
+              {replyHtml ? <button className="message-copy-button with-label" type="button" onClick={() => downloadActivityHtml(replyHtml)}><Icon name="download" size={16}/>下载 HTML</button> : <MessageCopyButton content={htmlAction ? answerBody : message.content} label copyLabel="复制"/>}
               {!message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
             </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
