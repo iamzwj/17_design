@@ -115,7 +115,7 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
             <h3>{card.name}</h3>
             <span className="activity-shortcut-action" aria-hidden="true">
               {selected ? '已选' : '使用模板'}
-              <Icon name={selected ? 'check' : 'chevron'} size={14}/>
+              {selected && <Icon name="check" size={14}/>}
             </span>
           </button>
         })}
