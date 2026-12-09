@@ -70,7 +70,6 @@
   min-width: 0;
 }
 .activity-workspace .user-message {
-  align-self: flex-end;
   overflow-wrap: anywhere;
 }
 .activity-workspace .activity-strategy.compact { padding-inline: 0; }
@@ -167,8 +166,10 @@
 
 .activity-shortcuts > button {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   cursor: pointer;
 }
 .activity-shortcuts > button:hover {
@@ -180,11 +181,9 @@
   outline-offset: 3px;
 }
 .activity-shortcuts > button > .activity-shortcut-action {
-  align-self: flex-end;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-top: auto;
   padding: 4px 8px;
   border: 1px solid currentColor;
   border-radius: 6px;
@@ -192,4 +191,4 @@
   font-size: var(--dp-typography-label, 12px);
   line-height: 1.4;
 }
-.activity-shortcuts > button > p { margin-bottom: 12px; }
+.activity-shortcuts > button > h3 { margin: 0; }
