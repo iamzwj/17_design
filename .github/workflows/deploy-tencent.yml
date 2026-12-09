@@ -34,6 +34,7 @@ jobs:
           {
             printf '%s\n' 'PORT=8787' 'MODEL_MARKET_ENABLED=1'
             printf '%s\n' "MARKETING_KNOWLEDGE_KEY=${{ secrets.MARKETING_KNOWLEDGE_KEY }}"
+            printf '%s\n' "HAPPINESS_KNOWLEDGE_KEY=${{ secrets.HAPPINESS_KNOWLEDGE_KEY }}"
             printf '%s\n' 'DIEFA_DATA_DIR=/home/ubuntu/17_design/data'
             printf '%s\n' "GRSAI_BASE_URL=${{ secrets.GRSAI_BASE_URL }}"
             printf '%s\n' "GRSAI_API_KEY=${{ secrets.GRSAI_API_KEY }}"
