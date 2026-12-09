@@ -44,45 +44,45 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
   const month = new Date().getMonth() + 1
   const SEASONAL_SHORTCUTS = [
     {
-      name: '跨年营销', months: [11, 12, 1], campaign: '跨年营销', format: 'strategy',
+      name: '跨年营销', subtitle: '迎新活动与年终福利', months: [11, 12, 1], campaign: '跨年营销', format: 'strategy',
       prompt: `请结合${brandScope || '往年年终福利节/跨年营销'}资料，为【项目名称】筹划一场跨年迎新活动：时间【12月底/元旦】，预计到场【50组】，总预算【5000元】以内，输出活动主题、核心玩法、管家分工与物料清单。`,
     },
     {
-      name: '春节社区营销', months: [12, 1, 2], campaign: '春节营销', format: 'strategy',
+      name: '春节社区营销', subtitle: '年味市集与邻里互动', months: [12, 1, 2], campaign: '春节营销', format: 'strategy',
       prompt: `请结合${brandScope || '往年春节营销'}资料，为【项目名称】策划一场春节社区活动：时间【腊月/正月初五前】，目标人群【留守/返乡家庭】，预算【5000元】以内，重点设计有年味且易执行的互动环节。`,
     },
     {
-      name: '春季时节GO', months: [1, 2, 3], campaign: '春季时节GO', format: 'strategy',
+      name: '春季时节GO', subtitle: '踏青市集与社区互动', months: [1, 2, 3], campaign: '春季时节GO', format: 'strategy',
       prompt: `请结合${brandScope || '春季时节GO'}资料，为【项目名称】策划一场春季社区活动：时间【3月周末】，人数【50组】，预算【5000元】以内，包含主题玩法、宣传节奏与执行分工。`,
     },
     {
-      name: '健康居住节', months: [3, 4, 5], campaign: '健康居住节', format: 'strategy',
+      name: '健康居住节', subtitle: '居住焕新与服务体验', months: [3, 4, 5], campaign: '健康居住节', format: 'strategy',
       prompt: `请结合${brandScope || '健康居住节'}策划及复盘资料，为【项目名称】制定一场健康居住主题活动，重点突出服务承诺落地与有效咨询转化，并控制单项目执行成本。`,
     },
     {
-      name: '社区冰爽节', months: [5, 6, 7, 8], campaign: '社区冰爽节', format: 'strategy',
+      name: '社区冰爽节', subtitle: '夏夜纳凉与亲子互动', months: [5, 6, 7, 8], campaign: '社区冰爽节', format: 'strategy',
       prompt: `请结合${brandScope || '社区冰爽节'}资料，为【项目名称】策划一场暑期纳凉活动：时间【7-8月傍晚】，预计【50组】家庭，预算【5000元】以内，含物料预算与防暑安全预案。`,
     },
     {
-      name: '朴里节', months: [7, 8, 9], campaign: '朴里节', format: 'strategy',
+      name: '朴里节', subtitle: '邻里互动与社区传播', months: [7, 8, 9], campaign: '朴里节', format: 'strategy',
       prompt: `请结合${brandScope || '历届朴里节策划与复盘'}资料，为【项目名称】制定9月朴里节落地方案：说明今年保留的高效动作、需规避的往期问题，以及邻里互动与传播安排。`,
     },
     {
-      name: '智能焕新节', months: [9, 10], campaign: '智能焕新节', format: 'strategy',
+      name: '智能焕新节', subtitle: '局改体验与咨询引流', months: [9, 10], campaign: '智能焕新节', format: 'strategy',
       prompt: `请结合${brandScope || '智能焕新节'}资料，为【项目名称】策划一场秋季焕新引流活动，明确到场体验动线与后续跟进转化动作。`,
     },
   ]
   const EVERGREEN_SHORTCUTS = [
     {
-      name: '小预算落地策划', campaign: '小预算节点活动', format: 'strategy',
+      name: '小预算落地策划', subtitle: '5000 元内的执行方案', campaign: '小预算节点活动', format: 'strategy',
       prompt: `请结合${brandScope || '营销活动'}资料，为【项目名称】做一份单项目小预算落地方案：时间【本周末】，预计到场【50组】，总预算严格控制在【5000元】以内，包含筹备排期、管家分工、物料预算明细和应急预案。`,
     },
     {
-      name: '复盘优化与迭代', campaign: '复盘优化与迭代', format: 'strategy',
+      name: '复盘优化与迭代', subtitle: '梳理保留项与改进动作', campaign: '复盘优化与迭代', format: 'strategy',
       prompt: `请结合往期${brandScope ? brandScope + '活动' : '健康居住节/朴里节'}结案复盘经验，分析当前【活动名称/方向】哪些动作值得保留、哪些高耗低效动作建议废止，并设计一套可落地的积分/转化闭环方案。`,
     },
     {
-      name: '引流转化与合规', campaign: '服务引流与合规', format: 'strategy',
+      name: '引流转化与合规', subtitle: '有效留资与宣传自查', campaign: '服务引流与合规', format: 'strategy',
       prompt: `请为${brandScope || '【研选家/朴邻/万科物业】'}策划一场社区便民引流活动，核心目标是把现场人流转化为【有效咨询/上门勘查/租售留资】，请同时按品牌与社区广告规范列出物料及宣传红线自查表。`,
     },
   ]
@@ -112,7 +112,10 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
         {shortcuts.map(card => {
           const selected = value.campaign === card.campaign
           return <button type="button" key={card.campaign} aria-pressed={selected} onClick={() => selectShortcut(card)}>
-            <h3>{card.name}</h3>
+            <div className="activity-shortcut-text">
+              <h3>{card.name}</h3>
+              <p>{card.subtitle}</p>
+            </div>
             <span className="activity-shortcut-action" aria-hidden="true">
               {selected ? '已选' : '使用模板'}
               {selected && <Icon name="check" size={14}/>}
