@@ -1,6 +1,6 @@
 export const HTML_BRIEF_PROMPT = '请先输入主题、粘贴正文或上传材料。'
 
-const genericHtmlRequest = /^(?:请帮我|帮我|请你|请)?\s*(?:做|制作|生成|创建)\s*(?:一份|一个)?\s*HTML\s*(?:演示稿|幻灯片|汇报|报告|长页)[。！？.!?\s]*$/i
+const genericHtmlRequest = /^(?:请帮我|帮我|请你|请)?\s*(?:做|制作|生成|创建)\s*(?:一份|一个)?\s*HTML\s*(?:演示(?:文)?稿|幻灯片|汇报|报告|长页)[。！？.!?\s]*$/i
 
 export function needsHtmlBrief(content, history = []) {
   return genericHtmlRequest.test(String(content ?? '').normalize('NFKC').trim())
