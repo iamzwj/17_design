@@ -2,7 +2,7 @@ import ImagePreview from './ImagePreview.jsx'
 import { userError } from './userErrors.js'
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { useEffect, useRef, useState } from 'react'
-import { extractPresentation, presentationPreview } from './htmlPresentation.js'
+import { extractPresentation, presentationFilename, presentationPreview } from './htmlPresentation.js'
 import { createConversationImageTask, downloadGeneratedImage, getAuthToken, waitForConversationImageTask } from './api.js'
 import { knowledgeRequest } from './knowledgeApi.js'
 import { DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION } from './imageModels.js'
@@ -117,7 +117,7 @@ export function ActivityHtmlResult({ content }) {
   if (!html) return null
   const longPage = html.includes('<!-- dgen-magazine-report -->')
   const title = longPage ? 'HTML 长页' : 'HTML 演示稿'
-  const filename = longPage ? '杂志风长页.html' : '演示稿.html'
+  const filename = presentationFilename(html, title)
   const preview = presentationPreview(html)
   async function saveAs() {
     if (!window.showSaveFilePicker) { download(); return }
