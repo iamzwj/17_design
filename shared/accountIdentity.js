@@ -5,6 +5,7 @@ export const TEST_ACCOUNT_IDENTITIES = Object.freeze({
 
 export const ACCOUNT_IDENTITY_LABELS = Object.freeze({
   marketing: '营销部',
+  happiness: '幸福社',
   yanxuanjia: '研选家',
   pulin: '朴邻',
 })
