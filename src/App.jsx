@@ -1,3 +1,5 @@
+import { canWriteStrategyHtml, strategyHtmlRequest, STRATEGY_HTML_SKILL } from './strategyHtml.js'
+import { extractPresentation } from './htmlPresentation.js'
 import { useImageDownload } from './useImageDownload.js'
 import { CloudCardRedemption } from './CloudCards.jsx'
 import { installRecommendedSkill, marketSkillQuery, recommendMarketSkill } from './chatSkillMarket.js'
@@ -1686,12 +1688,13 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           updateMessages([...messagesRef.current, { role: 'error', content: 'Skill 操作已中断，请重试', failedAt: new Date().toISOString() }])
           continue
         }
-        startTask(task.id, task.startedAt, { activityContext: task.activityContext, imageTaskId: task.imageTaskId, layoutSkillId: task.layoutSkillId })
+        startTask(task.id, task.startedAt, { activityContext: task.activityContext, imageTaskId: task.imageTaskId, layoutSkillId: task.layoutSkillId, htmlConversion: task.htmlConversion })
         void (task.imageTaskId ? imageReply(task.imageTaskId) : waitForTextTask(type === 'compliance' ? 'compliance' : 'text', task.id)).then(async (result) => {
+          if (task.htmlConversion && !extractPresentation(result.content)) throw new Error('HTML 生成不完整，请重新生成')
           if (!messagesRef.current.some((message) => message.taskId === task.id)) {
-            updateMessages([...messagesRef.current, { role: 'assistant', taskId: task.id, complianceBrand: conversation.brand, content: result.content, urls: result.urls, layoutSkillId: task.layoutSkillId, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(task.startedAt).getTime() }])
+            updateMessages([...messagesRef.current, { role: 'assistant', taskId: task.id, htmlConversion: task.htmlConversion, complianceBrand: conversation.brand, content: result.content, urls: result.urls, layoutSkillId: task.layoutSkillId, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(task.startedAt).getTime() }])
           }
-          if (type === 'strategy' && (task.activityContext || conversation.activityContext)?.format === 'content') {
+          if (!task.htmlConversion && type === 'strategy' && (task.activityContext || conversation.activityContext)?.format === 'content') {
             const pages = activityContentPages(result.content)
             if (!pages.length) setAttachmentError('文案已生成，但配图脚本未返回有效结构。请让 AI 补充逐页配图脚本后重试。')
             await Promise.all(pages.map((page, index) => activityImages.create(page.prompt, { ...(task.activityContext || conversation.activityContext), format: 'image', pageTitle: `图文第${index + 1}页 · ${page.title}` }, `${task.id}-page-${index + 1}`)))
@@ -1841,6 +1844,36 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       if (token === getAuthToken()) {
         scrollToLatestResult()
         saveTaskState(messagesRef.current)
+      }
+    }
+  }
+
+  async function writeStrategyHtml(message) {
+    if (!textModel || activeRequestsRef.current.size) return
+    const answer = activityVisibleText(message.content)
+    if (!answer) return
+    const requestId = crypto.randomUUID()
+    const startedAt = new Date().toISOString()
+    const token = getAuthToken()
+    startTask(requestId, startedAt, { htmlConversion: true, layoutSkillId: STRATEGY_HTML_SKILL })
+    saveTaskState(messagesRef.current)
+    scrollToLatestResult()
+    let completed = false
+    try {
+      const result = await generatePersistentText('text', requestId, strategyHtmlRequest(answer, textModel))
+      if (token !== getAuthToken()) return
+      if (!extractPresentation(result.content)) throw new Error('HTML 生成不完整，请重新生成')
+      if (!messagesRef.current.some(item => item.taskId === requestId)) {
+        updateMessages([...messagesRef.current, { role: 'assistant', taskId: requestId, htmlConversion: true, content: result.content, layoutSkillId: STRATEGY_HTML_SKILL, elapsedMs: Date.now() - new Date(startedAt).getTime() }])
+      }
+      completed = true
+    } catch (error) {
+      if (token === getAuthToken()) updateMessages([...messagesRef.current, { role: 'error', taskId: requestId, content: userError(error.message), failedAt: new Date().toISOString() }])
+    } finally {
+      finishTask(requestId)
+      if (token === getAuthToken()) {
+        scrollToLatestResult()
+        saveTaskState(messagesRef.current, { unreadComplete: completed })
       }
     }
   }
@@ -2055,6 +2088,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         </div>
         const presentationPlan = typeof message.content === 'string' && message.content.startsWith('[HTML演示稿规划]')
         const displayContent = presentationPlan ? message.content.replace(/^\[HTML演示稿规划\]\s*/, '').replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '').trimEnd() : message.content
+        const priorRequest = type === 'chat' ? messages.slice(0, index).findLast(item => item.role === 'user')?.content : ''
+        const htmlAction = canWriteStrategyHtml(type, message, priorRequest)
+          ? <button type="button" className="message-copy-button with-label" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}><Icon name="file" size={15}/>写成 HTML</button>
+          : null
         return <div ref={messageRef} className="assistant-turn text-answer has-copy-control" key={index}>
           {message.skillSnapshot?.title && message.skillSnapshot.id !== 'magazine-editorial-layout' && <div className="task-elapsed">使用 Skill · {skillDisplayName(message.skillSnapshot.title)}</div>}
           {message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
@@ -2064,15 +2101,17 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
             <TextSources sources={message.sources}/>
             {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
               <MessageCopyButton content={message.content} label copyLabel="复制"/>
-              {messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
+              {htmlAction}
+              {!message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
             </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
+          {type === 'strategy' && htmlAction && <div className="chat-reply-actions">{htmlAction}</div>}
           {presentationPlan && index === messages.length - 1 && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={() => submit('确认规划')} disabled={runningRequests.length > 0}>确认规划，生成 HTML</button><span>也可以直接输入修改意见</span></div>}
           {message.pptTaskId && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={async () => { try { const base = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, ''); const response = await fetch(`${base}/api/ppt-tasks/${encodeURIComponent(message.pptTaskId)}/download`, { headers: { Authorization: `Bearer ${getAuthToken()}` } }); if (!response.ok) throw new Error('下载失败，请重新登录后重试'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = 'editable.pptx'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) } catch (error) { setAttachmentError(userError(error.message)) } }}><Icon name="file" size={18}/><span>下载 PPT</span></button></div>}
           {imageRecords && <ActivityImageResults records={imageRecords} onRetry={activityImages.retry}/>}
         </div>
       })}
-        {runningRequests.map((task, index) => <div ref={index === runningRequests.length - 1 ? focusRef : null} key={task.id}><LiveTaskStatus startedAt={task.startedAt} label={task.generatingImage || task.imageTaskId ? '正在生成图片' : type === 'compliance' ? (uploadingImages ? '正在上传图片' : '正在审核图片与内容') : '思考中'}/></div>)}
+        {runningRequests.map((task, index) => <div ref={index === runningRequests.length - 1 ? focusRef : null} key={task.id}><LiveTaskStatus startedAt={task.startedAt} label={task.htmlConversion ? '正在生成 HTML' : task.generatingImage || task.imageTaskId ? '正在生成图片' : type === 'compliance' ? (uploadingImages ? '正在上传图片' : '正在审核图片与内容') : '思考中'}/></div>)}
         {activityImageGroups?.unmatched.length > 0 && <ActivityImageResults records={activityImageGroups.unmatched} onRetry={activityImages.retry}/>}
         <div className="conversation-tail-space" aria-hidden="true"/>
       </div>}
