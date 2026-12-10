@@ -342,4 +342,4 @@
   grid-column: auto;
 }
 
-.pulin-report .pr-credit-note { margin: 8px 0 0; text-align: end; }
+.pulin-report .pr-generation-submit { margin-inline-start: auto; }

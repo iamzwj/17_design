@@ -710,10 +710,12 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>
-          {hasBusiness && pendingSeasons.length > 0 && <button className="pr-generate-all" title="每张按次扣分，质检未通过最多自动重生成两次" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : `生成 · ${wardrobeCredits} 分`}</button>}
+          {hasBusiness && pendingSeasons.length > 0 && <div className="generation-submit pr-generation-submit">
+            <span id="uniform-credit-cost" className="generation-credit-cost" title={`每张 ${photoCredits} 分，质检未通过时最多自动重生成 ${UNIFORM_MAX_ATTEMPTS - 1} 次，每次另计。`}>消耗 <b>{wardrobeCredits}</b> 分</span>
+            <button className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : '生成'}</button>
+          </div>}
         </div>
       </div>
-      {hasBusiness && <p className="pr-credit-note generation-credit-cost">每张 {photoCredits} 分，质检未通过时最多自动重生成 {UNIFORM_MAX_ATTEMPTS - 1} 次，每次另计。</p>}
       {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
         const styleName = uniformStyleName(season)
