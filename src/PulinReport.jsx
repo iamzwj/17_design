@@ -956,7 +956,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
           <p className="pr-photo-help" role="status" style={{ margin: 0, padding: '32px 16px', textAlign: 'center' }}>请选择业务及相应信息。</p>
         )}
         {hasBusiness && (
-          <div className={`pr-cards pr-uniform-results${selectedPolo ? ' pr-yanxuan-results' : ''}`}>
+          <div className={`pr-cards pr-uniform-results${visibleSeasons.length === 2 ? ' pr-yanxuan-results' : ''}`}>
             {visibleSeasons.map(season => {
               const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
               const styleName = uniformStyleName(season)
@@ -1010,7 +1010,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                     }}>删除</button>
                   </div>
                 </header>
-                <div className={`pr-cards pr-uniform-results${taskPolo ? ' pr-yanxuan-results' : ''}`}>
+                <div className={`pr-cards pr-uniform-results${task.seasons.length === 2 ? ' pr-yanxuan-results' : ''}`}>
                   {task.seasons.map(season => {
                     const styleName = uniformStyleName(season)
                     const card = task.cards?.[season.id]
