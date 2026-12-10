@@ -8,13 +8,13 @@
   "theme_color": "#131217",
   "icons": [
     {
-      "src": "/dgen-rainbow-192.png",
+      "src": "/dgen-dock-v2-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/dgen-rainbow-512.png",
+      "src": "/dgen-dock-v2-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
