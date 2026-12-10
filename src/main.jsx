@@ -5,8 +5,10 @@ import App from './App.jsx'
 import GlobalBackground from './GlobalBackground.jsx'
 import { applyAccentTheme, readAccentTheme } from './accentThemes.js'
 import './styles.css'
+import { installMediaDragDownload } from './mediaDragDownload.js'
 
 document.title = 'D-Gen'
+installMediaDragDownload(document)
 applyAccentTheme(readAccentTheme())
 
 // Keep the browser's broken-image glyph out of every image surface; individual
