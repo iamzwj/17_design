@@ -219,11 +219,11 @@ async function generate(season, owner = loadedKey) {
       ? `${genericJacket}${colorId === 'black' ? '白色' : '浅蓝色'}衬衫，${clothingColor}色西裤，黑色皮鞋`
       : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
     const vankeFullFraming = '保持人物体型和自然腿长，镜头比示意图稍拉远。完整保留头顶到鞋底，人物高度约占画面高度的 88%，头顶及鞋底各留约 6% 的背景，人物居中。禁止拉长躯干或腿部。'
-    const framing = isVanke
-      ? (season.half ? '保持第二张图的头顶留白、取景距离和画面下沿位置。' : vankeFullFraming)
-      : season.half
-      ? '5:7 竖版半身构图，取景从腹部到头顶上方，完整保留头部、肩部、胸部和腹部上方的着装，画面下沿落在腹部，不出现裤腿，领口配饰完整可见，留少量头顶空间。'
-      : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
+    const framing = season.half
+      ? '5:7 竖版半身职业照。镜头拉远，完整拍到头顶、发髻、双肩、胸部和腹部，画面下缘落在腹部，不出现裤腿。以最终裁切后为准，最高发丝或发饰与画面上缘之间留出约 8% 画高的背景，两侧肩部也留出裁切余量。禁止头贴边、裁掉头发或拍成大头特写，领口配饰完整可见。参考图的取景和人物大小如与此规则冲突，以此规则为准。'
+      : isVanke
+        ? vankeFullFraming
+        : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const result = await createConversationImageTask({
       prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
