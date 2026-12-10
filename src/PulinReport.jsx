@@ -23,6 +23,10 @@ const pulinStyles = [
   { ...seasons[2], name: '款式4' },
 ]
 const pulinHalfStyles = pulinStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
+function vankeExampleUrl(id, gender) {
+  const file = gender === 'male' ? id.replace('vanke-', 'vanke-male-') : id
+  return `/uniform-examples/${file}.webp`
+}
 const vankeNameplate = 'vanke-nameplate.png'
 const yanxuanFullBadge = { file: 'yanxuan-logo.png', x: 0.575, y: 0.25, width: 0.08 }
 
@@ -200,12 +204,12 @@ async function generate(season, owner = loadedKey) {
     }
     const isVanke = polo?.prefix === 'vanke'
     if (isVanke) {
-      const response = await fetch(`/uniform-examples/${season.id}.webp`)
+      const response = await fetch(vankeExampleUrl(season.id, draft.gender))
       if (!response.ok) throw new Error('着装示意图加载失败，请重试')
       images.push(await fileToDataUrl(await response.blob()))
     }
     const accessory = isVanke
-      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${draft.gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '沿用模板的丸子发髻、黑色发网和黄绿色头花。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
+      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${draft.gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，戴黑色发网及黄绿色头花，正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
       : polo
       ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
@@ -227,7 +231,7 @@ async function generate(season, owner = loadedKey) {
         ? vankeFullFraming
         : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const badgeClearance = polo
-      ? `保留原有发型，长发自然拨到肩后。预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
+      ? `${isVanke && draft.gender !== 'male' ? '' : '保留原有发型，长发自然拨到肩后。'}预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
       : ''
     const result = await createConversationImageTask({
       prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
@@ -749,7 +753,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         </div>
       </div>
       {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${half ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
-        const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
+        const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
         const styleName = uniformStyleName(season)
         const card = view.cards[season.id]
         const photo = card?.uniformVersion === uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic', view.uniformBusiness === 'generic') ? card.url : ''
@@ -760,7 +764,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : maleVanke ? <span>上传形象照后生成男款示例</span> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
+              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
           </div>
           {(maleExample || (showExample)) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
