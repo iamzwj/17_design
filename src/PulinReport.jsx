@@ -1014,8 +1014,8 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                   {task.seasons.map(season => {
                     const styleName = uniformStyleName(season)
                     const card = task.cards?.[season.id]
-                    const photo = card?.uniformVersion === uniformVersion(season.id, !taskPolo && task.uniformBusiness !== 'generic', task.uniformBusiness === 'generic') ? card.url : ''
                     const slotRunning = card?.status === 'running'
+                    const photo = !slotRunning && card?.uniformVersion === uniformVersion(season.id, !taskPolo && task.uniformBusiness !== 'generic', task.uniformBusiness === 'generic') ? card.url : ''
                     const title = (taskPolo ? taskPolo.brand : task.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
                     return <div className="pr-uniform-result" key={season.id}>
                       <article>
