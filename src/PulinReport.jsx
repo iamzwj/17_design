@@ -215,7 +215,7 @@ async function finish(id, taskId, owner) {
         const reason = typeof verdict.reason === 'string' ? verdict.reason.slice(0, 300) : '着装与示意图不一致'
         const season = allSeasons.find(item => item.id === id)
         if (season && card.attempt + 1 < UNIFORM_MAX_ATTEMPTS) {
-          await generate(season, owner, { attempt: card.attempt + 1, reason })
+          await generate(season, owner, { attempt: card.attempt + 1, taskId })
           return
         }
         throw new Error(`出图未通过审核：${reason}`)
@@ -280,8 +280,9 @@ async function generate(season, owner = loadedKey, retry) {
       : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
     const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${!generic && !polo && !female && /^(summer|pulin-long)/.test(season.id) ? '必须佩戴浅橙色长领带。' : ''}${!generic && !polo && female ? '必须佩戴双尖领花和飞鸟圆徽。' : ''}${isVanke && !season.half ? vankeFullFraming : ''}${isVanke && draft.gender === 'male' ? '男款禁止头花、发网和发髻。' : ''}${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。袖长和配饰颜色以明确要求为准，即使示意图不同。'}${isVanke && !season.half ? '全身版画面左侧盾徽应贴在上胸，靠近门襟，与袖笼保留明显间距。' : ''}`
     const result = await createConversationImageTask({
-      prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
+      ...(retry ? { uniformRetryOf: retry.taskId } : { uniformPhoto: true }),
     })
     const taskId = result.task.id
     update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, example, reviewRules, pulin: !generic && !polo, attempt: retry?.attempt ?? 0 } } }), owner)

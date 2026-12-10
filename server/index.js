@@ -1,4 +1,4 @@
-import { FESTIVAL_POSTER_COUNT, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
+import { FESTIVAL_POSTER_COUNT, UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
@@ -2198,6 +2198,21 @@ app.get('/api/waterfall/tasks', requireAuth, (req, res) => {
 app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
   try {
     delete req.body.__knowledge; delete req.body.__userPrompt
+    const retryId = req.body.uniformRetryOf
+    const uniformRetry = retryId && waterfallTasks.find(task => task.id === retryId && task.userId === req.user.id &&
+      task.uniformPhoto && !task.uniformRetryOf && task.chargedCredits > 0 && task.slots?.[0]?.status === 'succeeded')
+    if (retryId && !uniformRetry) return res.status(400).json({ error: '此任务不符合免费补生成条件' })
+    const existingRetry = () => waterfallTasks.find(task => task.uniformRetryOf === retryId && task.userId === req.user.id)
+    if (uniformRetry) {
+      const existing = existingRetry()
+      if (existing) return res.status(202).json({ task: existing, user: req.user })
+      req.body = {
+        prompt: `严格核对取景、着装及配饰要求后重新生成。\n${uniformRetry.prompt}`,
+        images: uniformRetry.referenceImages, count: 1, surface: 'conversation',
+        model: uniformRetry.model, resolution: uniformRetry.resolution, quality: uniformRetry.quality,
+        aspectRatio: uniformRetry.aspectRatio, knowledge: {},
+      }
+    }
     let previousSkill = null
     if (req.body.retryOf) {
       const original = waterfallTasks.find((task) => task.id === req.body.retryOf && task.userId === req.user.id)
@@ -2229,8 +2244,15 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     const now = new Date().toISOString()
     const id = randomUUID()
     const referenceImages = await Promise.all(images.map((source, index) => persistWaterfallReference(source, id, index, req.user.id)))
-    const creditCostPerImage = imageCreditCost(settings.model)
-    const chargedCredits = imageCreditCost(settings.model, requestedCount)
+    if (uniformRetry) {
+      const existing = existingRetry()
+      if (existing) return res.status(202).json({ task: existing, user: req.user })
+    }
+    const uniformPhoto = req.body.uniformPhoto === true && surface === 'conversation' &&
+      requestedCount === 1 && settings.model === UNIFORM_IMAGE_MODEL && images.length > 0 &&
+      !req.skillSnapshot && !req.body.retryOf && !removeBackground
+    const creditCostPerImage = uniformRetry ? 0 : imageCreditCost(settings.model)
+    const chargedCredits = creditCostPerImage * requestedCount
     const creditReceipt = {}
     const chargedUser = spendCredits(req.user.id, chargedCredits, creditReceipt)
     const task = {
@@ -2259,6 +2281,8 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
       updatedAt: now,
       completedAt: null,
       chargedCredits,
+      ...(uniformPhoto && { uniformPhoto: true }),
+      ...(uniformRetry && { uniformRetryOf: uniformRetry.id }),
       creditReceipt,
       creditCostPerImage,
       refundedCredits: 0,
