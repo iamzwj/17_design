@@ -790,7 +790,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
   margin: 0 0 20px;
   text-align: center;
 }
-.auth-brand-lockup { width: min(100%, 264px); }
+.auth-brand-lockup { width: min(100%, 220px); }
 .auth-brand-lockup > img { display: block; width: 100%; height: auto; }
 :root[data-theme='light'] .auth-brand-lockup > img {
   filter: drop-shadow(0 1px 1px rgb(24 34 50 / .47));
