@@ -1,6 +1,6 @@
 import { parseCustomImageSize, validateCustomImageSize } from '../shared/customImageSize.js'
 import { VIBBIT_IMAGE_MODELS, VIBBIT_SUNBURST_MODEL, canonicalImageModel } from '../shared/vibbitImageModels.js'
-import { BANANA_IMAGE_MODEL, BANANA_IMAGE_MODELS, BANANA_RATIOS, NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js'
+import { BANANA_IMAGE_MODELS, BANANA_RATIOS, NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js'
 export { BANANA_IMAGE_MODEL } from '../shared/bananaImageModels.js'
 
 export const MAIZI_SUNBURST_MODEL = 'gpt-image-2.6-sunburst-t'
@@ -53,13 +53,10 @@ export function imageCreditCost(_model, count = 1) {
 }
 
 export const IMAGE_MODEL_OPTIONS = [
-  { value: STANDARD_IMAGE_MODEL, label: 'GPT Image 2' },
-  { value: VIP_IMAGE_MODEL, label: 'GPT Image 2 VIP' },
-  { value: 'gpt-image-2.5', label: 'GPT Image 2.5' },
+  { value: DEFAULT_IMAGE_MODEL, label: 'GPT Image 2.5' },
+  { value: VIBBIT_SUNBURST_MODEL, label: 'GPT Image 2.5 Sunburst' },
   { value: 'gpt-image-2.6', label: 'GPT Image 2.6' },
-  { value: BANANA_IMAGE_MODEL, label: 'nano-banana-2.1' },
   { value: NANO_BANANA_3_MODEL, label: 'Nano Banana 3' },
-  ...[...VIBBIT_IMAGE_MODELS].map((value) => ({ value, label: value })),
 ]
 
 export const VIP_IMAGE_RESOLUTION_OPTIONS = [
