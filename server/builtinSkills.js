@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 
-const communityProposalMarkdown = ['SKILL.md', 'references/proposal-workflow.md', 'references/brand-theme-matching.md']
+const communityProposalMarkdown = ['SKILL.md', 'references/proposal-workflow.md', 'references/brand-theme-matching.md',
+  'references/4a-review-checklist.md', 'references/industry-scenario-library.md',
+  'references/quality-checklist.md', 'references/stage-structures.md', 'references/strategy-layer-template.md',
+]
   .map(file => readFileSync(new URL('./builtin-skills/community-proposal/' + file, import.meta.url), 'utf8').trim())
   .join('\n\n---\n\n')
 
@@ -25,7 +28,7 @@ export const BUILTIN_SKILLS = [{
   id: 'community-proposal-generator', title: '品牌社区营销方案生成器',
   summary: '按品牌、渠道、周期和产品线制定社区营销方案，梳理执行日历、报价和数据口径。',
   category: '营销策划', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
-  updatedAt: '2026-12-04T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
+  updatedAt: '2026-12-10T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
   markdown: communityProposalMarkdown,
 }]
 export const skillTargets = (skill) => Array.isArray(skill.targets) ? skill.targets : ['image', 'video']
