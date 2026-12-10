@@ -45,7 +45,7 @@ function poloSeasons(uniform, half) {
     name,
     half,
     clothes: uniform.prefix === 'vanke'
-      ? `浅暖黄色${name}翻领小黄衫，同色小纽扣，上衣扎进黑色高腰直筒长裤，搭配黑色皮鞋`
+      ? `浅暖黄色${name}翻领小黄衫，同色小纽扣，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、黑色皮鞋`
       : `深海军蓝${name} POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋`,
   }))
 }
@@ -156,7 +156,7 @@ export async function resumePulinReportTasks(taskId) {
   const current = taskStates.get(owner)
   window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: (current.reportStatus === 'running' || Object.values(current.cards || {}).some(card => card.status === 'running')) ? 'running' : 'idle' } }))
 }
-const uniformVersion = (id, pulin, generic) => generic && /^(summer|spring)(-half)?$/.test(id) ? 4 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 5 : 3
+const uniformVersion = (id, pulin, generic) => generic && /^(summer|spring)(-half)?$/.test(id) ? 4 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : 3
 
 async function finish(id, taskId, owner) {
   if (active.has(taskId)) return
@@ -178,67 +178,80 @@ const uniformColors = [
 ]
 const resolveUniformColor = value => uniformColors.find(option => option.value === value) ?? uniformColors[0]
 
+async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformColor, gender, season }) {
+  const generic = uniformBusiness === 'generic'
+  const polo = poloUniforms.find(uniform => uniform.business === uniformBusiness)
+  const { value: colorId } = resolveUniformColor(uniformColor)
+  const images = [await compressReference(portrait)]
+  const female = !generic && !polo && gender === 'female'
+  if (female) {
+    const collarReferences = await Promise.all([
+      '/pulin-collar-reference.png',
+      '/pulin-collar-emblem-reference.png',
+    ].map(async path => {
+      const response = await fetch(path)
+      if (!response.ok) throw new Error('着装参考图加载失败，请重试')
+      return fileToDataUrl(await response.blob())
+    }))
+    images.push(...collarReferences)
+  }
+  const isVanke = polo?.prefix === 'vanke'
+  if (isVanke) {
+    const response = await fetch(vankeExampleUrl(season.id, gender))
+    if (!response.ok) throw new Error('着装示意图加载失败，请重试')
+    images.push(await fileToDataUrl(await response.blob()))
+  }
+  const accessory = isVanke
+    ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，戴黑色发网及黄绿色头花，正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
+    : polo
+    ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
+    : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
+    ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
+    : maleUniformAccessory(season.id)
+  const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
+  const clothingColor = colorId === 'gray' ? '中灰' : '黑'
+  const shirtOnly = season.id.startsWith('summer')
+  const genericJacket = shirtOnly
+    ? '款式1，上身最外层只能是短袖衬衫。衬衫袖口、肩部和胸前完整可见。禁止穿西装外套、马甲、开衫、大衣或其他外搭。'
+    : `款式2，必须在长袖衬衫外穿${clothingColor}色西装外套，清楚显示西装翻领、外套肩线及袖子。`
+  const clothes = generic
+    ? `${genericJacket}${colorId === 'black' ? '白色' : '浅蓝色'}衬衫，${clothingColor}色西裤，黑色皮鞋`
+    : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
+  const vankeFullFraming = '保持人物体型和自然腿长，镜头比示意图稍拉远。完整保留头顶到鞋底，人物高度约占画面高度的 88%，头顶及鞋底各留约 6% 的背景，人物居中。禁止拉长躯干或腿部。'
+  const framing = season.half
+    ? '5:7 竖版半身职业照。镜头拉远，完整拍到头顶、发髻、双肩、胸部和腹部，画面下缘落在腹部，不出现裤腿。以最终裁切后为准，最高发丝或发饰与画面上缘之间留出约 8% 画高的背景，两侧肩部也留出裁切余量。禁止头贴边、裁掉头发或拍成大头特写，领口配饰完整可见。参考图的取景和人物大小如与此规则冲突，以此规则为准。'
+    : isVanke
+      ? vankeFullFraming
+      : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
+  const badgeClearance = polo
+    ? `${isVanke && gender !== 'male' ? '' : '保留原有发型，长发自然拨到肩后。'}预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
+    : ''
+  const prompt = `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`
+  return { images, prompt, pulin: !generic && !polo, generic }
+}
+
 async function generate(season, owner = loadedKey) {
   const draft = taskStates.get(owner) || state
   const reference = draft.portrait
   const generic = draft.uniformBusiness === 'generic'
   const polo = poloUniforms.find(uniform => uniform.business === draft.uniformBusiness)
-  const { value: colorId } = resolveUniformColor(draft.uniformColor)
   if (!reference || (!generic && !polo && !['female', 'male'].includes(draft.gender)) || draft.cards[season.id]?.status === 'running') return
   const submissionKey = uniformCardKey(owner, season.id)
   submittingUniformCards.add(submissionKey)
   update(current => ({ ...current, cards: { ...current.cards, [season.id]: { status: 'running', cropToFraming: true, ...(polo && { poloLogo: polo.logo }), gender: draft.gender } } }), owner)
   try {
-    const images = [await compressReference(reference)]
-    const female = !generic && !polo && draft.gender === 'female'
-    if (female) {
-      const collarReferences = await Promise.all([
-        '/pulin-collar-reference.png',
-        '/pulin-collar-emblem-reference.png',
-      ].map(async path => {
-        const response = await fetch(path)
-        if (!response.ok) throw new Error('着装参考图加载失败，请重试')
-        return fileToDataUrl(await response.blob())
-      }))
-      images.push(...collarReferences)
-    }
-    const isVanke = polo?.prefix === 'vanke'
-    if (isVanke) {
-      const response = await fetch(vankeExampleUrl(season.id, draft.gender))
-      if (!response.ok) throw new Error('着装示意图加载失败，请重试')
-      images.push(await fileToDataUrl(await response.blob()))
-    }
-    const accessory = isVanke
-      ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${draft.gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，戴黑色发网及黄绿色头花，正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
-      : polo
-      ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
-      : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
-      ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
-      : maleUniformAccessory(season.id)
-    const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
-    const clothingColor = colorId === 'gray' ? '中灰' : '黑'
-    const shirtOnly = season.id.startsWith('summer')
-    const genericJacket = shirtOnly
-      ? '款式1，上身最外层只能是短袖衬衫。衬衫袖口、肩部和胸前完整可见。禁止穿西装外套、马甲、开衫、大衣或其他外搭。'
-      : `款式2，必须在长袖衬衫外穿${clothingColor}色西装外套，清楚显示西装翻领、外套肩线及袖子。`
-    const clothes = generic
-      ? `${genericJacket}${colorId === 'black' ? '白色' : '浅蓝色'}衬衫，${clothingColor}色西裤，黑色皮鞋`
-      : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
-    const vankeFullFraming = '保持人物体型和自然腿长，镜头比示意图稍拉远。完整保留头顶到鞋底，人物高度约占画面高度的 88%，头顶及鞋底各留约 6% 的背景，人物居中。禁止拉长躯干或腿部。'
-    const framing = season.half
-      ? '5:7 竖版半身职业照。镜头拉远，完整拍到头顶、发髻、双肩、胸部和腹部，画面下缘落在腹部，不出现裤腿。以最终裁切后为准，最高发丝或发饰与画面上缘之间留出约 8% 画高的背景，两侧肩部也留出裁切余量。禁止头贴边、裁掉头发或拍成大头特写，领口配饰完整可见。参考图的取景和人物大小如与此规则冲突，以此规则为准。'
-      : isVanke
-        ? vankeFullFraming
-        : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
-    const badgeClearance = polo
-      ? `${isVanke && draft.gender !== 'male' ? '' : '保留原有发型，长发自然拨到肩后。'}预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
-      : ''
+    const { images, prompt, pulin } = await buildUniformPromptPayload({
+      portrait: reference,
+      uniformBusiness: draft.uniformBusiness,
+      uniformColor: draft.uniformColor,
+      gender: draft.gender,
+      season,
+    })
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
-      images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
+      prompt, images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
-    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, pulin: !generic && !polo, generic } } }), owner)
+    update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, pulin, generic } } }), owner)
     submittingUniformCards.delete(submissionKey)
     await finish(season.id, taskId, owner)
   } catch (error) {
@@ -623,7 +636,431 @@ function UniformHistoryCrops({ photo, onPreview }) {
   })
 }
 
+const uniformInitial = {
+  composer: { portrait: '', uniformBusiness: '', uniformColor: 'black', gender: '' },
+  tasks: [],
+}
+const uniformListeners = new Set()
+let uniformState = uniformInitial
+let uniformLoadedKey = ''
+let uniformLoadPromise
+const uniformStates = new Map()
+const uniformActive = new Set()
+let uniformWrites = Promise.resolve()
+
+function uniformKey(user) {
+  return 'uniform-waterfall:' + (user?.email || user?.id || 'default')
+}
+
+function updateUniform(change, id = uniformLoadedKey) {
+  const current = uniformStates.get(id) || (id === uniformLoadedKey ? uniformState : uniformInitial)
+  const next = typeof change === 'function' ? change(current) : { ...current, ...change }
+  uniformStates.set(id, next)
+  if (id === uniformLoadedKey) uniformState = next
+  const snapshot = structuredClone(next)
+  uniformWrites = uniformWrites.catch(() => {}).then(async () => {
+    const db = await database()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('drafts', 'readwrite')
+      tx.objectStore('drafts').put(snapshot, id)
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onerror = () => { db.close(); reject(tx.error) }
+    })
+  }).catch(() => {
+    if (id === uniformLoadedKey) {
+      uniformState = { ...uniformState, storageError: '本地保存失败，刷新后记录可能丢失。' }
+      uniformListeners.forEach(fn => fn(uniformState))
+    }
+  })
+  if (id === uniformLoadedKey) uniformListeners.forEach(fn => fn(uniformState))
+}
+
+function patchUniformTaskCard(taskId, seasonId, updater, owner = uniformLoadedKey) {
+  updateUniform(current => ({
+    ...current,
+    tasks: (current.tasks || []).map(task => {
+      if (task.id !== taskId) return task
+      const prevCard = task.cards?.[seasonId] || {}
+      const nextCard = typeof updater === 'function' ? updater(prevCard, task) : { ...prevCard, ...updater }
+      return { ...task, cards: { ...task.cards, [seasonId]: nextCard } }
+    }),
+  }), owner)
+}
+
+async function finishUniformSlot(taskId, seasonId, imageTaskId, owner) {
+  const runtimeKey = `${taskId}:${seasonId}:${imageTaskId}`
+  if (uniformActive.has(runtimeKey)) return
+  uniformActive.add(runtimeKey)
+  try {
+    const result = await waitForConversationImageTask(imageTaskId)
+    const task = (uniformStates.get(owner)?.tasks || []).find(item => item.id === taskId)
+    const card = task?.cards?.[seasonId]
+    if (!task || !card) return
+    const url = card.cropToFraming
+      ? await cropPortraitPhoto(result.urls[0], seasonId.endsWith('-half'), card.poloLogo || (card.applyYanxuanLogo ? poloUniforms[0].logo : undefined))
+      : result.urls[0]
+    patchUniformTaskCard(taskId, seasonId, prev => ({
+      status: 'done',
+      url,
+      uniformVersion: uniformVersion(seasonId, card.pulin, card.generic),
+      gender: prev.gender || task.gender,
+    }), owner)
+  } catch (error) {
+    patchUniformTaskCard(taskId, seasonId, prev => ({
+      ...prev,
+      status: 'error',
+      error: error.message,
+    }), owner)
+  } finally {
+    uniformActive.delete(runtimeKey)
+  }
+}
+
+async function generateUniformSlot(taskId, season, owner = uniformLoadedKey) {
+  const task = (uniformStates.get(owner)?.tasks || []).find(item => item.id === taskId)
+  if (!task) return
+  const existing = task.cards?.[season.id]
+  if (existing?.status === 'running' && existing?.taskId) return
+  const polo = poloUniforms.find(uniform => uniform.business === task.uniformBusiness)
+  const submissionKey = uniformCardKey(`${owner}:${taskId}`, season.id)
+  submittingUniformCards.add(submissionKey)
+  patchUniformTaskCard(taskId, season.id, {
+    status: 'running',
+    cropToFraming: true,
+    ...(polo && { poloLogo: polo.logo }),
+    gender: task.gender,
+    error: '',
+  }, owner)
+  try {
+    const { images, prompt, pulin, generic } = await buildUniformPromptPayload({
+      portrait: task.portrait,
+      uniformBusiness: task.uniformBusiness,
+      uniformColor: task.uniformColor,
+      gender: task.gender,
+      season,
+    })
+    const result = await createConversationImageTask({
+      prompt, images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
+    })
+    const imageTaskId = result.task.id
+    patchUniformTaskCard(taskId, season.id, {
+      status: 'running',
+      taskId: imageTaskId,
+      pulin,
+      generic,
+    }, owner)
+    submittingUniformCards.delete(submissionKey)
+    await finishUniformSlot(taskId, season.id, imageTaskId, owner)
+  } catch (error) {
+    patchUniformTaskCard(taskId, season.id, prev => ({
+      ...prev,
+      status: 'error',
+      error: error.message,
+    }), owner)
+  } finally {
+    submittingUniformCards.delete(submissionKey)
+  }
+}
+
+async function initializeUniform(user) {
+  const id = uniformKey(user)
+  if (uniformLoadedKey === id) return
+  if (uniformLoadPromise) await uniformLoadPromise
+  uniformLoadPromise = (async () => {
+    const draft = uniformStates.get(id) || await readDraft(id).catch(() => null)
+    const composer = { ...uniformInitial.composer, ...(draft?.composer || {}) }
+    if (composer.uniformBusiness === 'generic' && composer.uniformColor === 'white') {
+      composer.uniformColor = 'black'
+    }
+    const tasks = Array.isArray(draft?.tasks) ? draft.tasks : []
+    uniformState = { composer, tasks }
+    uniformStates.set(id, uniformState)
+    uniformLoadedKey = id
+    uniformListeners.forEach(fn => fn(uniformState))
+    for (const task of tasks) {
+      for (const [seasonId, card] of Object.entries(task.cards || {})) {
+        if (card.status === 'running' && card.taskId) {
+          void finishUniformSlot(task.id, seasonId, card.taskId, id)
+        } else if (card.status === 'running' && !submittingUniformCards.has(uniformCardKey(`${id}:${task.id}`, seasonId))) {
+          patchUniformTaskCard(task.id, seasonId, {
+            status: 'error',
+            error: '任务提交状态未确认，请检查生成记录后重试。',
+          }, id)
+        }
+      }
+    }
+  })()
+  await uniformLoadPromise
+  uniformLoadPromise = null
+}
+
+function formatTaskTime(timestamp) {
+  const d = new Date(timestamp || Date.now())
+  const pad = n => String(n).padStart(2, '0')
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function UniformWaterfallWorkspace({ user, onLogin }) {
+  const [view, setView] = useState(uniformState)
+  const [ready, setReady] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyFilter, setHistoryFilter] = useState('all')
+  const [preview, setPreview] = useState(null)
+  const [error, setError] = useState('')
+  const fileInputRef = useRef(null)
+
+  useEffect(() => {
+    uniformListeners.add(setView)
+    let mounted = true
+    setReady(false)
+    if (user) {
+      const owner = uniformKey(user)
+      setView(uniformLoadedKey === owner ? uniformState : uniformInitial)
+      void initializeUniform(user).then(() => {
+        if (!mounted || uniformLoadedKey !== owner) return
+        setView(uniformState)
+        setReady(true)
+      })
+    }
+    return () => { mounted = false; uniformListeners.delete(setView) }
+  }, [user])
+
+  async function uploadPortrait(event) {
+    const owner = uniformLoadedKey
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+    if (!files.length) return
+    if (files.some(file => !isSupportedImageFile(file))) { setError('请选择图片文件'); return }
+    try {
+      const url = await fileToDataUrl(await compressImageForUpload(files[0]))
+      updateUniform(current => ({ ...current, composer: { ...current.composer, portrait: url } }), owner)
+      setError('')
+    } catch (uploadError) {
+      setError(uploadError?.message || '图片读取失败，请重试')
+    }
+  }
+
+  if (!user) return <section className="pulin-report"><h1>工装照制作</h1><p>登录后即可制作工装照。</p><button onClick={onLogin}>登录</button></section>
+  if (!ready) return <WorkspaceLoading>正在读取工装照记录…</WorkspaceLoading>
+
+  const composer = view.composer || uniformInitial.composer
+  const selectedPolo = poloUniforms.find(uniform => uniform.business === composer.uniformBusiness)
+  const availableSeasons = selectedPolo
+    ? poloSeasons(selectedPolo, false)
+    : composer.uniformBusiness === 'generic' ? seasons : pulinStyles
+  const visibleSeasons = availableSeasons.filter(({ id }) => id !== 'winter' && id !== 'winter-half')
+  const showGender = composer.uniformBusiness === 'pulin' || selectedPolo?.prefix === 'vanke'
+  const showColor = composer.uniformBusiness === 'generic'
+  const uniformColor = resolveUniformColor(composer.uniformColor).value
+  const hasBusiness = uniformOptions.some(option => option.value === composer.uniformBusiness && !option.disabled)
+  const exampleVariant = showColor
+    ? `generic-${uniformColor}`
+    : composer.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
+  const maleVanke = selectedPolo?.prefix === 'vanke' && composer.gender === 'male'
+  const showExample = hasBusiness && (!showGender || Boolean(composer.gender)) && !maleVanke
+  const canGenerate = Boolean(composer.portrait && (!showGender || composer.gender) && hasBusiness)
+  const wardrobeCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, visibleSeasons.length)
+  const photoCredits = imageCreditCost(UNIFORM_IMAGE_MODEL)
+
+  function spawnTask() {
+    if (!hasBusiness) { setError('请选择业务后生成'); return }
+    if (!composer.portrait) { setError('请先上传人物形象照'); return }
+    if (showGender && !composer.gender) { setError('请选择男款或女款着装后生成'); return }
+    if (user.credits < wardrobeCredits) { setError(`积分不足，本次需要 ${wardrobeCredits} 分`); return }
+    setError('')
+    const owner = uniformLoadedKey
+    const taskId = crypto.randomUUID()
+    const genderSnapshot = showGender ? composer.gender : ''
+    const initialCards = Object.fromEntries(visibleSeasons.map(season => [
+      season.id,
+      { status: 'running', cropToFraming: true, ...(selectedPolo && { poloLogo: selectedPolo.logo }), gender: genderSnapshot },
+    ]))
+    const newTask = {
+      id: taskId,
+      createdAt: Date.now(),
+      portrait: composer.portrait,
+      uniformBusiness: composer.uniformBusiness,
+      uniformColor,
+      gender: genderSnapshot,
+      seasons: visibleSeasons,
+      cards: initialCards,
+    }
+    updateUniform(current => ({
+      ...current,
+      tasks: [newTask, ...(current.tasks || [])],
+    }), owner)
+    visibleSeasons.forEach(season => { void generateUniformSlot(taskId, season, owner) })
+  }
+
+  const tasks = view.tasks || []
+  const allPhotos = tasks.flatMap(task =>
+    task.seasons.map(season => {
+      const card = task.cards?.[season.id]
+      return card?.url ? { id: `${task.id}:${season.id}`, url: card.url, seasonId: season.id } : null
+    }).filter(Boolean)
+  )
+  const history = allPhotos.filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter || (historyFilter === 'half' && photo.seasonId && !photo.seasonId.endsWith('-half')))
+
+  return <section className="pulin-report pr-uniform-workspace">
+    <header className="pr-intro">
+      <h1>工装照制作</h1>
+      <p>上传正面形象照，选择业务后生成，支持连续提交多组任务。</p>
+      <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>
+    </header>
+    <div className="pr-scroll-content">
+      {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
+      <div className="pr-section">
+        <div {...imageDropProps} className="pr-portrait-row pr-portrait-row-compact">
+          {composer.portrait
+            ? <div className="pr-portrait-reference">
+              <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={uploadPortrait}/>
+              <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: composer.portrait, title: '人物形象照' })}><img src={composer.portrait} alt="已上传的形象照"/></button>
+              <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" onClick={() => {
+                updateUniform(current => ({ ...current, composer: { ...current.composer, portrait: '' } }))
+                setError('')
+              }}>×</button>
+            </div>
+            : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input ref={fileInputRef} type="file" accept="image/*" aria-label="上传人物形象照" onChange={uploadPortrait}/></label>}
+          <div className="pr-portrait-field pr-portrait-business">
+            <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
+              if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
+              updateUniform(current => ({
+                ...current,
+                composer: {
+                  ...current.composer,
+                  uniformBusiness: value,
+                  gender: value === 'pulin' || value === '万科物业小黄衫' ? 'female' : '',
+                  uniformColor: 'black',
+                },
+              }))
+              setError('')
+            }} portal/>
+          </div>
+          <div className={selectedPolo ? 'pr-portrait-actions pr-yanxuan-actions' : 'pr-portrait-actions'}>
+            {showColor ? <div className="pr-portrait-field pr-portrait-style"><fieldset className="pr-segments" aria-label="职业装颜色">
+              {uniformColors.map(({ value, label }) => <label key={value}><input type="radio" name="uniform-photo-color" checked={uniformColor === value} onChange={() => {
+                updateUniform(current => ({ ...current, composer: { ...current.composer, uniformColor: value } }))
+                setError('')
+              }}/>{label}</label>)}
+            </fieldset></div> : showGender && <div className="pr-portrait-field pr-portrait-style"><fieldset className="pr-segments" aria-label="款式">
+              <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'male' } })) }}/>男款</label>
+              <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'female' } })) }}/>女款</label>
+            </fieldset></div>}
+            {composer.portrait && <button type="button" className="pr-file-button" onClick={() => fileInputRef.current?.click()}>更换头像</button>}
+            {hasBusiness && <div className="generation-submit pr-generation-submit">
+              <span id="uniform-credit-cost" className="generation-credit-cost">消耗 <b>{wardrobeCredits}</b> 分</span>
+              <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClick={spawnTask}>生成</button>
+            </div>}
+          </div>
+        </div>
+
+        {tasks.length === 0 && (
+          !hasBusiness
+            ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: '32px 16px', textAlign: 'center' }}>请选择业务及相应信息。</p>
+            : <div className={`pr-cards pr-uniform-results${selectedPolo ? ' pr-yanxuan-results' : ''}`}>
+              {visibleSeasons.map(season => {
+                const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
+                const styleName = uniformStyleName(season)
+                const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
+                return <div className="pr-uniform-result" key={season.id}>
+                  <article>
+                    <h3>{styleName}</h3>
+                    <div className="pr-image">
+                      {maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'}/>}
+                    </div>
+                    {(maleExample || showExample) && <small className="pr-example-label">示意图</small>}
+                  </article>
+                </div>
+              })}
+            </div>
+        )}
+
+        {tasks.length > 0 && (
+          <div className="pr-uniform-waterfall">
+            {tasks.map(task => {
+              const taskPolo = poloUniforms.find(uniform => uniform.business === task.uniformBusiness)
+              const businessLabel = uniformOptions.find(option => option.value === task.uniformBusiness)?.label || task.uniformBusiness
+              const taskShowColor = task.uniformBusiness === 'generic'
+              const taskColorLabel = resolveUniformColor(task.uniformColor).label
+              const idleSeasons = task.seasons.filter(season => task.cards?.[season.id]?.status !== 'running')
+              const taskRunning = idleSeasons.length === 0
+              return <section key={task.id} className="pr-task-card" aria-label={`${businessLabel}任务卡`}>
+                <header className="pr-task-header">
+                  <div className="pr-task-identity">
+                    <button type="button" className="pr-task-portrait" aria-label="预览原图" onClick={() => setPreview({ url: task.portrait, title: '原始形象照' })}>
+                      <img src={task.portrait} alt="原始形象照"/>
+                    </button>
+                    <div className="pr-task-meta">
+                      <strong>{businessLabel}</strong>
+                      <div className="pr-task-tags">
+                        {taskShowColor && <span>{taskColorLabel}色</span>}
+                        {task.gender && <span>{task.gender === 'female' ? '女款' : '男款'}</span>}
+                        <span>{formatTaskTime(task.createdAt)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="pr-task-actions">
+                    <button type="button" disabled={taskRunning} onClick={() => {
+                      const batchCost = imageCreditCost(UNIFORM_IMAGE_MODEL, idleSeasons.length)
+                      if (user.credits < batchCost) { setError(`积分不足，本次需要 ${batchCost} 分`); return }
+                      setError('')
+                      idleSeasons.forEach(season => { void generateUniformSlot(task.id, season, uniformLoadedKey) })
+                    }}>整组重新生成</button>
+                    <button type="button" onClick={() => {
+                      updateUniform(current => ({ ...current, tasks: (current.tasks || []).filter(item => item.id !== task.id) }))
+                    }}>删除</button>
+                  </div>
+                </header>
+                <div className={`pr-cards pr-uniform-results${taskPolo ? ' pr-yanxuan-results' : ''}`}>
+                  {task.seasons.map(season => {
+                    const styleName = uniformStyleName(season)
+                    const card = task.cards?.[season.id]
+                    const photo = card?.uniformVersion === uniformVersion(season.id, !taskPolo && task.uniformBusiness !== 'generic', task.uniformBusiness === 'generic') ? card.url : ''
+                    const slotRunning = card?.status === 'running'
+                    const title = (taskPolo ? taskPolo.brand : task.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
+                    return <div className="pr-uniform-result" key={season.id}>
+                      <article>
+                        <h3>{styleName}</h3>
+                        <div className="pr-image">
+                          {photo
+                            ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
+                            : slotRunning ? <span>正在生成…</span>
+                            : <span>等待生成</span>}
+                        </div>
+                        {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
+                        {card?.error && <p role="alert">{card.error}</p>}
+                        <div className="pr-card-actions">
+                          {photo && <button type="button" onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
+                          {!slotRunning && (photo || card?.error || card?.url) && <button type="button" onClick={() => {
+                            if (user.credits < photoCredits) { setError(`积分不足，本次需要 ${photoCredits} 分`); return }
+                            setError('')
+                            void generateUniformSlot(task.id, season, uniformLoadedKey)
+                          }}>{photo ? '重新生成' : '重试'} · {photoCredits} 分</button>}
+                        </div>
+                      </article>
+                      {photo && <UniformCrops photo={photo} title={styleName} onPreview={setPreview}/>}
+                    </div>
+                  })}
+                </div>
+              </section>
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+    {historyOpen && <div className="pr-overlay" onClick={() => setHistoryOpen(false)}><div className="pr-modal pr-history-modal" role="dialog" aria-modal="true" aria-label="着装照历史记录" onClick={e => e.stopPropagation()}><header><h2>着装照历史记录</h2><button type="button" onClick={() => setHistoryOpen(false)}>关闭</button></header><div className="pr-history-filters" aria-label="筛选构图">{[['all','全部'],['half','半身'],['full','全身']].map(([value,label]) => <button key={value} type="button" aria-pressed={historyFilter === value} onClick={() => setHistoryFilter(value)}>{label}</button>)}</div><div className="pr-history-grid">{history.map(photo => {
+      const derivesCrops = photo.seasonId && !photo.seasonId.endsWith('-half')
+      return <Fragment key={photo.id}>
+        {(!derivesCrops || historyFilter !== 'half') && <button type="button" onClick={() => setPreview({ url: photo.url, title: wardrobeName(photo) })}><img src={photo.url} alt={wardrobeName(photo)}/><span>{wardrobeName(photo)}</span></button>}
+        {derivesCrops && historyFilter !== 'full' && <UniformHistoryCrops photo={photo} onPreview={setPreview}/>}
+      </Fragment>
+    })}</div>{!history.length && <p>{allPhotos.length ? '当前筛选没有照片，请切换“全部”查看' : '尚无已保存的工装照，生成完成后会自动出现在这里'}</p>}</div></div>}
+    {preview && createPortal(<ImagePreview url={preview.url} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
+  </section>
+}
+
 export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
+  if (portraitOnly) return <UniformWaterfallWorkspace user={user} onLogin={onLogin}/>
   const title = portraitOnly ? '工装照制作' : '朴邻战报制作'
   const toolType = portraitOnly ? 'uniform-photo' : 'pulin-report'
   const [view, setView] = useState(state)

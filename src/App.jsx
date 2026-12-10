@@ -2243,7 +2243,7 @@ export default function App() {
       const url = new URL(window.location.href)
       const linkedId = url.searchParams.get('conversation')
       const linkedType = url.searchParams.get('module')
-      let record = ['strategy', 'pulin-report', 'uniform-photo'].includes(linkedType) &&
+      let record = ['strategy', 'pulin-report'].includes(linkedType) &&
         restored.find(c => c.id === linkedId && c.type === linkedType && !c.archived && !c.deleted)
       if (record?.cloudSummary) {
         try {
@@ -2429,7 +2429,7 @@ export default function App() {
     const { activate, openNew, ...conversationUpdate } = update
     if (activate && activeWorkspace.current === workspaceToken) {
       setActiveConversationId(update.id)
-      if (['strategy', 'pulin-report', 'uniform-photo'].includes(update.type)) { const url = new URL(window.location.href); url.searchParams.set('module', update.type); url.searchParams.set('conversation', update.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
+      if (['strategy', 'pulin-report'].includes(update.type)) { const url = new URL(window.location.href); url.searchParams.set('module', update.type); url.searchParams.set('conversation', update.id); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
     }
     if (openNew) setWorkspaceToken((value) => value + 1)
     setConversations((current) => {
@@ -2646,7 +2646,7 @@ export default function App() {
       ? <WeeklyReports key={workspaceToken} copyLink={copyToClipboard}/>
     : active === 'admin'
       ? <AdminStudio key={workspaceToken}/>
-    : active === 'more' && ['pulin-report', 'uniform-photo'].includes(moreTool) && user && historyReady !== conversationStorageKey
+    : active === 'more' && moreTool === 'pulin-report' && user && historyReady !== conversationStorageKey
       ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading>
     : active === 'more'
       ? <MoreTools key={workspaceToken} tool={moreTool} user={user} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
