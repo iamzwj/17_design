@@ -8,16 +8,16 @@
   "theme_color": "#131217",
   "icons": [
     {
-      "src": "/dgen-glass-192.png",
+      "src": "/dgen-rainbow-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "/dgen-glass-512.png",
+      "src": "/dgen-rainbow-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
