@@ -1,3 +1,4 @@
+import { FESTIVAL_POSTER_COUNT, imageCreditCost } from '../shared/modelCredits.js'
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { userError } from './userErrors.js'
 import { useEffect, useState } from 'react'
@@ -98,6 +99,8 @@ function statusLabel(task) {
   return task.phase === 'generating' ? '正在生图' : '正在生成提示词'
 }
 
+const festivalCredits = imageCreditCost('gpt-image-2.5', FESTIVAL_POSTER_COUNT)
+
 export default function FestivalPosterStudio({ onUserUpdate, onRequireLogin }) {
   const [store, setStore] = useState(taskStore)
   const [preview, setPreview] = useState(null)
@@ -128,13 +131,13 @@ export default function FestivalPosterStudio({ onUserUpdate, onRequireLogin }) {
 
   return <section className="workspace festival-poster-workspace"><div className="festival-poster-page">
     <ToolPageHeader eyebrow="CONTENT CREATION" title="朴邻节日节气海报"/>
-    <div className="festival-waterfall-composer"><label htmlFor="festival-name">新建节日节气海报</label><div className="festival-input-row horizontal"><input id="festival-name" value={store.festival} onChange={(event) => changeFestival(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) submitFestival() }} placeholder="输入节日或节气，例如国庆、重阳、冬至" maxLength={24}/><ComposerSelect className="festival-style-select" label="海报风格" value={store.style} options={FESTIVAL_STYLES} onChange={changeStyle}/><button type="button" onClick={submitFestival} disabled={!store.festival.trim() || store.creating}>{store.creating ? '生成中…' : '生成'}<Icon name="spark" size={17}/></button></div>{store.error && <div className="festival-error">{store.error}</div>}</div>
+    <div className="festival-waterfall-composer"><label htmlFor="festival-name">新建节日节气海报</label><div className="festival-input-row horizontal"><input id="festival-name" value={store.festival} onChange={(event) => changeFestival(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) submitFestival() }} placeholder="输入节日或节气，例如国庆、重阳、冬至" maxLength={24}/><ComposerSelect className="festival-style-select" label="海报风格" value={store.style} options={FESTIVAL_STYLES} onChange={changeStyle}/><button type="button" onClick={submitFestival} disabled={!store.festival.trim() || store.creating}>{store.creating ? '生成中…' : `生成 · ${festivalCredits} 分`}<Icon name="spark" size={17}/></button></div>{store.error && <div className="festival-error">{store.error}</div>}</div>
     <div className="festival-task-stream">
       {store.loadingHistory && store.tasks.length === 0 ? <div className="festival-empty glass-strong"><i className="festival-loader"/><b>正在加载历史任务</b></div> : store.tasks.length === 0 ? <div className="festival-empty glass-strong"><Icon name="image" size={28}/><b>还没有节日节气海报任务</b><span>输入节日或节气后可以连续创建多组任务。</span></div> : store.tasks.map((task) => {
         const plans = Array.isArray(task.plans) ? task.plans : []
         const posters = task.result?.posters || []
         return <article className={`festival-task-card status-${task.status}`} key={task.id}>
-          <header><div className="festival-task-leading"><div><div><b>{task.festival}</b><em>{statusLabel(task)}</em></div><small>{new Date(task.createdAt).toLocaleString('zh-CN')}<span>{festivalStyleLabel(task.style)}</span><span>{task.promptModel || (task.status === 'running' ? '高质量方案模型' : '方案模型')}</span><span>{task.result?.imageModelLabel || 'GPT Image 2.5'}</span>{task.promptModelFallback && <span>已自动切换备用模型</span>}</small></div></div><div className="festival-task-actions">{task.status === 'succeeded' && <button type="button" onClick={() => createTask(task.festival, task.style || DEFAULT_FESTIVAL_STYLE)}>重新生成</button>}{task.status === 'failed' && plans.length === 2 && <button type="button" onClick={() => generateImages(task)}>重新生成</button>}{task.status === 'failed' && plans.length !== 2 && <button type="button" onClick={() => createTask(task.festival, task.style || DEFAULT_FESTIVAL_STYLE)}>重新生成</button>}</div></header>
+          <header><div className="festival-task-leading"><div><div><b>{task.festival}</b><em>{statusLabel(task)}</em></div><small>{new Date(task.createdAt).toLocaleString('zh-CN')}<span>{festivalStyleLabel(task.style)}</span><span>{task.promptModel || (task.status === 'running' ? '高质量方案模型' : '方案模型')}</span><span>{task.result?.imageModelLabel || 'GPT Image 2.5'}</span>{task.promptModelFallback && <span>已自动切换备用模型</span>}</small></div></div><div className="festival-task-actions">{task.status === 'succeeded' && <button type="button" onClick={() => createTask(task.festival, task.style || DEFAULT_FESTIVAL_STYLE)}>重新生成 · {festivalCredits} 分</button>}{task.status === 'failed' && plans.length === 2 && <button type="button" onClick={() => generateImages(task)}>重新生成 · {festivalCredits} 分</button>}{task.status === 'failed' && plans.length !== 2 && <button type="button" onClick={() => createTask(task.festival, task.style || DEFAULT_FESTIVAL_STYLE)}>重新生成 · {festivalCredits} 分</button>}</div></header>
           {task.status === 'running' && <div className="festival-task-running"><i className="festival-loader"/><span>{task.message || '后台任务处理中'}</span></div>}
           {task.status === 'failed' && <div className="festival-error task-error">{task.error || '生成失败，请重试'}</div>}
           {posters.length > 0 && <div className="festival-task-images">{posters.map((poster, index) => <figure key={poster.url}><button type="button" onClick={() => setPreview({ url: poster.url, urls: posters.map((item) => item.url), prompt: poster.prompt })}><img src={poster.url} alt={`${task.festival}方案${index + 1}`}/></button><figcaption><div><b>{poster.title || `方案 ${index + 1}`}</b><small>{poster.scene || '邻里服务场景'}</small></div><button type="button" onClick={() => downloadGeneratedImage(poster.url, `${task.festival}-方案${index + 1}`)}><Icon name="download" size={15}/>下载</button></figcaption></figure>)}</div>}

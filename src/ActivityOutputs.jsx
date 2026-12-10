@@ -1,3 +1,4 @@
+import { imageCreditCost } from '../shared/modelCredits.js'
 import ImagePreview from './ImagePreview.jsx'
 import { userError } from './userErrors.js'
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
@@ -80,7 +81,7 @@ export function ActivityImageResults({ records, onRetry }) {
     }
   }
   if (!records.length) return null
-  return <div className="activity-image-results">{records.map(r => <article key={r.id}><header><b>{r.context.pageTitle || '活动图片'}</b><span>{r.context.identity || '按需求创作'} · {r.context.scope || '未指定属地'}</span></header>{['running', 'submitting'].includes(r.status) ? <p role="status">正在生成图片，切换模块后可回来查看…</p> : r.status === 'failed' ? <div><p role="alert">{r.error}</p>{r.retryable && onRetry && <button type="button" onClick={() => onRetry(r.id)}>重新生成（消耗积分）</button>}</div> : r.urls.map(url => <div key={url} className="activity-image-output">
+  return <div className="activity-image-results">{records.map(r => <article key={r.id}><header><b>{r.context.pageTitle || '活动图片'}</b><span>{r.context.identity || '按需求创作'} · {r.context.scope || '未指定属地'}</span></header>{['running', 'submitting'].includes(r.status) ? <p role="status">正在生成图片，切换模块后可回来查看…</p> : r.status === 'failed' ? <div><p role="alert">{r.error}</p>{r.retryable && onRetry && <button type="button" onClick={() => onRetry(r.id)}>重新生成 · {imageCreditCost(DEFAULT_IMAGE_MODEL)} 分</button>}</div> : r.urls.map(url => <div key={url} className="activity-image-output">
     <button type="button" className="activity-image-preview-trigger" aria-label="预览图片" onClick={() => setPreview({ url, urls: r.urls, prompt: r.prompt })}>
       <img src={url} alt={r.prompt}/>
     </button>

@@ -1,3 +1,4 @@
+import { FESTIVAL_POSTER_COUNT, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
@@ -167,10 +168,6 @@ function imageModelSettings(model, resolution, quality) {
   const selectedResolution = String(resolution || '2k').toLowerCase()
   if (!imageResolutions.has(selectedResolution)) throw Object.assign(new Error('清晰度仅支持 1K、2K 或 4K'), { status: 400 })
   return { model: selectedModel, resolution: selectedResolution, quality: selectedQuality }
-}
-
-function imageCreditCost(_model, count = 1) {
-  return Math.max(1, Number(count) || 1)
 }
 
 function generationSize(model, resolution, ratio) {
@@ -1775,7 +1772,7 @@ function festivalPosterPlanningErrorMessage(error) {
 function beginFestivalPosterImageGeneration(taskId, plans) {
   const task = festivalPosterTasks.find((item) => item.id === taskId)
   if (!task) throw new Error('节日海报任务不存在')
-  const chargedCredits = imageCreditCost(FESTIVAL_PRIMARY_IMAGE_MODEL, 2)
+  const chargedCredits = imageCreditCost(FESTIVAL_PRIMARY_IMAGE_MODEL, FESTIVAL_POSTER_COUNT)
   const creditReceipt = {}
   const chargedUser = spendCredits(task.userId, chargedCredits, creditReceipt)
   const updated = updateFestivalPosterTask(task.id, { status: 'running', phase: 'generating', message: '正在生成两套海报并叠加品牌蒙版', plans, chargedCredits, creditReceipt, error: '', result: null })
@@ -2042,8 +2039,9 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length > 9) return res.status(400).json({ error: 'MiniMax H3 最多支持 9 张参考图' })
       if (referenceVideoUrls.length) return res.status(400).json({ error: 'MiniMax H3 接口只支持图片参考，不支持视频参考' })
       if (referenceMode === 'image' && !imageUrl) return res.status(400).json({ error: '请添加一张首帧图片' })
-      const chargedUser = spendCredits(req.user.id, seconds, creditReceipt)
-      chargedCredits = seconds
+      const cost = videoCreditCost(model, resolution, seconds)
+      const chargedUser = spendCredits(req.user.id, cost, creditReceipt)
+      chargedCredits = cost
       const generated = await requestUpstream('/v1/api/generate', {
         model: 'minimax-h3',
         prompt: String(prompt).trim().slice(0, 30_000),
@@ -2119,8 +2117,9 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       billableSeconds = Math.ceil(Number(metadata.format?.duration))
     }
     if (!Number.isInteger(billableSeconds) || billableSeconds < 1 || billableSeconds > modelInfo.maximum) throw Object.assign(new Error('请指定可计费的有效视频时长'), { status: 400 })
-    const chargedUser = spendCredits(req.user.id, billableSeconds * 2, creditReceipt)
-    chargedCredits = billableSeconds * 2
+    const cost = videoCreditCost(model, resolution, billableSeconds)
+    const chargedUser = spendCredits(req.user.id, cost, creditReceipt)
+    chargedCredits = cost
     const created = await vibbitApi('/tasks', { method: 'POST', body: JSON.stringify({ task_type: 'SEEDANCE_VIDEO_GENERATION', input_info: { input: JSON.stringify(input) } }) })
     if (!created.task_id) throw new Error('Seedance 未返回任务 ID')
     videoTasks.set(created.task_id, { id: created.task_id, userId: req.user.id, skillSnapshot: req.skillSnapshot, prompt: req.skillUserPrompt || input.prompt, model, resolution, durationSeconds: input.duration_seconds, chargedCredits, creditReceipt, aspectRatio: input.aspect_ratio, referenceMode, referenceImages: referenceMode === 'image' ? [imageUrl] : referenceMode === 'frames' ? [firstFrameImageUrl, lastFrameImageUrl].filter(Boolean) : referenceImageUrls, referenceVideos: referenceVideoUrls, status: 'PENDING', createdAt: Date.now() })

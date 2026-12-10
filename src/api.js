@@ -209,7 +209,11 @@ export async function getWaterfallTask(id) {
   return { ...data, task: hydrateWaterfallTask(data.task) }
 }
 
-export const createConversationImageTask = (payload) => createWaterfallTask({ ...payload, count: 1, surface: 'conversation' })
+export async function createConversationImageTask(payload) {
+  const result = await createWaterfallTask({ ...payload, count: 1, surface: 'conversation' })
+  if (result.user) window.dispatchEvent(new Event('dgen-image-credits-updated'))
+  return result
+}
 
 const conversationImageWaits = new Map()
 
@@ -222,6 +226,7 @@ export function waitForConversationImageTask(id) {
       try {
         const result = await getWaterfallTask(id)
         lastNetworkError = null
+        if (result.task.status !== 'running' && result.user) window.dispatchEvent(new Event('dgen-image-credits-updated'))
         if (result.task.status === 'running') {
           await new Promise((resolve) => setTimeout(resolve, 3_000))
           continue

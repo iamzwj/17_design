@@ -48,9 +48,7 @@ export function imageQualityForModel(model, quality) {
   return available.some((item) => item.value === quality) ? quality : available.some((item) => item.value === DEFAULT_IMAGE_QUALITY) ? DEFAULT_IMAGE_QUALITY : available[0]?.value || DEFAULT_IMAGE_QUALITY
 }
 
-export function imageCreditCost(_model, count = 1) {
-  return Math.max(1, Number(count) || 1)
-}
+export { imageCreditCost } from '../shared/modelCredits.js'
 
 export const IMAGE_MODEL_OPTIONS = [
   { value: DEFAULT_IMAGE_MODEL, label: 'GPT Image 2.5' },

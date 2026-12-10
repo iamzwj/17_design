@@ -10,7 +10,7 @@ import { createHash, randomUUID } from 'node:crypto'
 test('video charges by model and refunds a confirmed failure once', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'video-credit-'))
   const token = randomUUID()
-  fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', credits: 50 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
+  fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', credits: 50, permanentCredits: 50 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
   const upstream = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
     if (req.url.startsWith('/v1/api/result')) return res.end(JSON.stringify({ status: 'failed', error: 'test failure' }))
@@ -26,14 +26,18 @@ test('video charges by model and refunds a confirmed failure once', async () => 
     let ready = false
     for (let i = 0; i < 100 && !ready; i++) { try { ready = (await call('/api/health')).status === 200 } catch { await new Promise(resolve => setTimeout(resolve, 50)) } }
     assert.ok(ready)
+    const openingBalance = (await call('/api/auth/me')).data.user.credits
     let result = await call('/api/video/tasks', { model: 'minimax-h3', prompt: 'test', resolution: '768p', durationSeconds: 5, aspectRatio: 'landscape', referenceMode: 'text' })
-    assert.equal(result.status, 202); assert.equal(result.data.user.credits, 45)
+    assert.equal(result.status, 202); assert.equal(result.data.user.credits, openingBalance - 15)
     const id = result.data.taskId
     await Promise.all([call(`/api/video/tasks/${id}`), call(`/api/video/tasks/${id}`)])
-    assert.equal((await call('/api/auth/me')).data.user.credits, 50)
+    assert.equal((await call('/api/auth/me')).data.user.credits, openingBalance)
     result = await call('/api/video/tasks', { model: 'doubao-seedance-2-0-fast-260128', prompt: 'test', resolution: '720p', durationSeconds: 6, aspectRatio: '16:9', referenceMode: 'text' })
-    assert.equal(result.status, 202); assert.equal(result.data.user.credits, 38)
-    result = await call('/api/video/tasks', { model: 'doubao-seedance-2-5-260628', prompt: 'test', resolution: '720p', durationSeconds: 30, aspectRatio: '16:9', referenceMode: 'text' })
-    assert.equal(result.status, 402); assert.equal((await call('/api/auth/me')).data.user.credits, 38)
+    assert.equal(result.status, 202); assert.equal(result.data.user.credits, openingBalance - 12)
+    result = await call('/api/video/tasks', { model: 'doubao-seedance-2-5-260628', prompt: 'test', resolution: '720p', durationSeconds: 5, aspectRatio: '16:9', referenceMode: 'text' })
+    assert.equal(result.status, 402); assert.match(result.data.error, /150 分/); assert.equal((await call('/api/auth/me')).data.user.credits, openingBalance - 12)
+    result = await call('/api/video/tasks', { model: 'doubao-seedance-2-5-260628', prompt: 'test', resolution: '720p', durationSeconds: 4, aspectRatio: '16:9', referenceMode: 'text' })
+    assert.equal(result.status, 202)
+    assert.equal(result.data.user.credits, openingBalance - 12 - 120)
   } finally { child.kill('SIGTERM'); await new Promise(resolve => child.once('exit', resolve)); await new Promise(resolve => upstream.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }) }
 })

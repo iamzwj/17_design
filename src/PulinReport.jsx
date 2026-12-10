@@ -1,3 +1,4 @@
+import { imageCreditCost, UNIFORM_IMAGE_MODEL, UNIFORM_MAX_ATTEMPTS } from '../shared/modelCredits.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ComposerSelect from './ComposerSelect.jsx'
 import WorkspaceLoading from './WorkspaceLoading.jsx'
@@ -206,7 +207,7 @@ async function finish(id, taskId, owner) {
       if (!verdict.pass) {
         const reason = typeof verdict.reason === 'string' ? verdict.reason.slice(0, 300) : '着装与示意图不一致'
         const season = allSeasons.find(item => item.id === id)
-        if (season && card.attempt < 2) {
+        if (season && card.attempt + 1 < UNIFORM_MAX_ATTEMPTS) {
           await generate(season, owner, { attempt: card.attempt + 1, reason })
           return
         }
@@ -273,7 +274,7 @@ async function generate(season, owner = loadedKey, retry) {
     const reviewRules = `${season.name}，${season.half ? '半身' : '全身'}，${clothes}。${!generic && !polo && !female && /^(summer|pulin-long)/.test(season.id) ? '必须佩戴浅橙色长领带。' : ''}${!generic && !polo && female ? '必须佩戴双尖领花和飞鸟圆徽。' : ''}${isVanke && !season.half ? vankeFullFraming : ''}${isVanke && draft.gender === 'male' ? '男款禁止头花、发网和发髻。' : ''}${isVanke ? '浅暖黄色针织套头 POLO，三扣短门襟，第三颗扣子以下无任何开襟及纽扣；盾徽在画面左胸，姓名牌在画面右胸。按示意图相对领尖、门襟和袖笼的位置逐一审核：两枚标识均位于靠近门襟的上胸平整布面，姓名牌中心略高于盾徽中心；任何一枚偏向腋下、过高、过低或大小明显不符都必须判失败。' : '领口、配饰及品牌标识对照示意图。袖长和配饰颜色以明确要求为准，即使示意图不同。'}${isVanke && !season.half ? '全身版画面左侧盾徽应贴在上胸，靠近门襟，与袖笼保留明显间距。' : ''}`
     const result = await createConversationImageTask({
       prompt: `${retry ? `纠正上一张图片：${retry.reason}。\n` : ''}第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${season.name}着装：${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
-      images, model: 'gpt-image-2.5', resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
+      images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
     update(current => ({ ...current, cards: { ...current.cards, [season.id]: { ...current.cards[season.id], status: 'running', taskId, example, reviewRules, pulin: !generic && !polo, attempt: retry?.attempt ?? 0 } } }), owner)
@@ -368,7 +369,7 @@ async function runTeamPipeline(owner) {
       if (job.people[index]?.url) return
       let taskId=job.people[index]?.taskId
       if (!taskId) {
-        const result=await createConversationImageTask({prompt:'严格以参考图还原这一个人，不换脸、不美化、不调整五官，保留独有脸型、眼睛、鼻子、嘴、年龄、肤色和发型。仅更换为春秋着装：深色合身西装、白衬衫、黑皮鞋。默认佩戴橙色行政长领带，领带必须有清晰细长的垂直形状，禁止领花、蝴蝶结和短飘带；只有长发且女性特征明显时才佩戴橙色领花，无法确定时一律使用橙色领带。完整头到鞋，浅灰背景，不加文字。',images:[await compressReference(job.sources[index])],model:'gpt-image-2.5',resolution:'1k',quality:'high',aspectRatio:'9:16',knowledge:{}})
+        const result=await createConversationImageTask({prompt:'严格以参考图还原这一个人，不换脸、不美化、不调整五官，保留独有脸型、眼睛、鼻子、嘴、年龄、肤色和发型。仅更换为春秋着装：深色合身西装、白衬衫、黑皮鞋。默认佩戴橙色行政长领带，领带必须有清晰细长的垂直形状，禁止领花、蝴蝶结和短飘带；只有长发且女性特征明显时才佩戴橙色领花，无法确定时一律使用橙色领带。完整头到鞋，浅灰背景，不加文字。',images:[await compressReference(job.sources[index])],model:UNIFORM_IMAGE_MODEL,resolution:'1k',quality:'high',aspectRatio:'9:16',knowledge:{}})
         taskId=result.task.id
         job.people[index]={taskId}
         update({teamPipeline:structuredClone(job)},owner)
@@ -383,7 +384,7 @@ async function runTeamPipeline(owner) {
 
     if (!job.groupTaskId) {
       const images=await Promise.all(job.people.map((person,index)=>teamIdentityReference(job.sources[index],index)))
-      const result=await createConversationImageTask({prompt:`每张参考板是对应人物的原始照片与面部细节，逐一严格对照原图保留不同人物的真实身份，不得混合、平均或复制五官。为各人生成春秋着装后组合为合照，恰好${images.length}人，不新增、不重复，逐一保持编号对应的真实面貌、年龄、肤色与发型；深色西装白衬衫，默认每人佩戴清晰细长的橙色行政领带，只有长发且女性特征明显的人使用橙色领花，不确定一律领带。禁止把领带画成领花或蝴蝶结。部分站立部分坐在黑色椅子，头到鞋完整。纯#00ff00背景，无阴影无文字。`,images,model:'gpt-image-2.5',resolution:'2k',quality:'high',aspectRatio:'1:1',knowledge:{},removeBackground:true,backgroundColor:'#00ff00'})
+      const result=await createConversationImageTask({prompt:`每张参考板是对应人物的原始照片与面部细节，逐一严格对照原图保留不同人物的真实身份，不得混合、平均或复制五官。为各人生成春秋着装后组合为合照，恰好${images.length}人，不新增、不重复，逐一保持编号对应的真实面貌、年龄、肤色与发型；深色西装白衬衫，默认每人佩戴清晰细长的橙色行政领带，只有长发且女性特征明显的人使用橙色领花，不确定一律领带。禁止把领带画成领花或蝴蝶结。部分站立部分坐在黑色椅子，头到鞋完整。纯#00ff00背景，无阴影无文字。`,images,model:UNIFORM_IMAGE_MODEL,resolution:'2k',quality:'high',aspectRatio:'1:1',knowledge:{},removeBackground:true,backgroundColor:'#00ff00'})
       job.groupTaskId=result.task.id
       update({teamPipeline:structuredClone(job),reportTaskId:result.task.id},owner)
     }
@@ -420,7 +421,7 @@ async function makeReport() {
           ? '参考第二张人物照片生成同一人的春秋着装全身形象，保持面貌身份，白色衬衫和深色合身西装，人物照片仅用于保持面貌身份，不沿用原照片服装配饰，统一按朴邻品牌BI穿着；男性金色行政领带下半段收于扣好的西装内，女性领花必须参照最后一张领花规范图的顶部圆扣和两片交叠下垂尖角，禁止长领带、横向蝴蝶结或丝巾，不按头发长短判断性别。背景简洁，不添加文字。'
           : teamPrompt,
         images: draft.mode === 'single' ? [background, ...compressedSources, collarReference] : [...compressedSources, collarReference],
-        model: 'gpt-image-2.5', resolution: draft.mode === 'multiple' ? '2k' : '1k', quality: 'high',
+        model: UNIFORM_IMAGE_MODEL, resolution: draft.mode === 'multiple' ? '2k' : '1k', quality: 'high',
         aspectRatio: draft.mode === 'single' ? '9:16' : '1:1', knowledge: {},
         ...(draft.mode === 'multiple' ? { removeBackground: true, backgroundColor: '#00ff00' } : {}),
       })
@@ -638,6 +639,8 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin' || selectedPolo?.prefix === 'vanke'
   const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic') || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
+  const wardrobeCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, pendingSeasons.length)
+  const photoCredits = imageCreditCost(UNIFORM_IMAGE_MODEL)
   const showColor = portraitOnly && view.uniformBusiness === 'generic'
   const uniformColor = resolveUniformColor(view.uniformColor).value
   const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
@@ -652,10 +655,13 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
     if (!view.portrait) { setError('请先上传人物形象照'); return }
     if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return }
     setError('')
+    if (user.credits < wardrobeCredits) { setError(`积分不足，本次需要 ${wardrobeCredits} 分`); return }
     if (portraitOnly) registerDraft()
     pendingSeasons.forEach(season => void generate(season))
   }
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
+  const reportImageCount = view.mode === 'multiple' ? selectedPhotos.length + view.people.length : view.people.length ? 1 : 0
+  const reportCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, view.mode === 'multiple' && reportImageCount ? reportImageCount + 1 : reportImageCount)
   const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter)
   return <section className={portraitOnly ? "pulin-report pr-uniform-workspace" : "pulin-report"}>
     <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传正面形象照，选择业务后生成。' : '生成标准着装照，或直接制作个人及团队战报。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}{portraitOnly && <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>}</header>
@@ -697,9 +703,10 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>
-          {pendingSeasons.length > 0 && <button className="pr-generate-all" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : visibleSeasons.some(season => view.cards[season.id]?.url) ? '生成所选款式' : '生成'}</button>}
+          {hasBusiness && pendingSeasons.length > 0 && <button className="pr-generate-all" title="每张按次扣分，质检未通过最多自动重生成两次" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : `生成 · ${wardrobeCredits} 分`}</button>}
         </div>
       </div>
+      {hasBusiness && <p className="pr-credit-note generation-credit-cost">每张 {photoCredits} 分，质检未通过时最多自动重生成 {UNIFORM_MAX_ATTEMPTS - 1} 次，每次另计。</p>}
       {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
         const styleName = uniformStyleName(season)
@@ -718,7 +725,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           {card?.error && <p role="alert">{card.error}</p>}
           <div className="pr-card-actions">
             {photo && <button onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
-            {(photo || card?.error) && <button disabled={!canGenerate || generating} onClick={() => void generate(season)}>{photo ? '重新生成' : '重试'}</button>}
+            {(photo || card?.error) && <button title="每张按次扣分，质检未通过最多自动重生成两次" disabled={!canGenerate || generating} onClick={() => void generate(season)}>{photo ? '重新生成' : '重试'} · {photoCredits} 分</button>}
           </div>
         </article>
       })}</div>}
@@ -733,9 +740,9 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
       {view.mode === 'single' && <><label>战报标题<input maxLength={12} value={view.title} onChange={e => { update({ ...state, title: e.target.value }); registerDraft() }}/></label>
       <label>副标题<input maxLength={24} value={view.subtitle} onChange={e => { update({ ...state, subtitle: e.target.value }); registerDraft() }}/></label>
       <label>战报数据<textarea maxLength={180} rows={5} value={view.data} placeholder={'每行填写一项，例如：\n本月成交 36 单\n目标完成率 120%'} onChange={e => { update({ ...state, data: e.target.value }); registerDraft() }}/></label>
-      </>}<div className="pr-report-submit"><button disabled={view.reportStatus === 'running'} onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>{view.reportStatus === 'running' ? '生成中……' : '生成战报'}</button>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>
+      </>}<div className="pr-report-submit"><button disabled={view.reportStatus === 'running'} onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>{view.reportStatus === 'running' ? '生成中……' : `生成战报 · ${reportCredits} 分`}</button>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>
       {view.reportError && <p role="alert">{view.reportError}</p>}
-      </div><aside className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : view.report && <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
+      </div><aside className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : view.report && <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成 · {reportCredits} 分</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
     </div>}
     </div>
     {historyOpen && <div className="pr-overlay" onClick={() => setHistoryOpen(false)}><div className="pr-modal pr-history-modal" role="dialog" aria-modal="true" aria-label="着装照历史记录" onClick={e => e.stopPropagation()}><header><h2>着装照历史记录</h2><button type="button" onClick={() => setHistoryOpen(false)}>关闭</button></header><div className="pr-history-filters" aria-label="筛选构图">{[['all','全部'],['half','半身'],['full','全身']].map(([value,label]) => <button key={value} type="button" aria-pressed={historyFilter === value} onClick={() => setHistoryFilter(value)}>{label}</button>)}</div><div className="pr-history-grid">{history.map(photo => <button key={photo.id} type="button" onClick={() => setPreview({url:photo.url,title:wardrobeName(photo)})}><img src={photo.url} alt={wardrobeName(photo)}/><span>{wardrobeName(photo)}</span></button>)}</div>{!history.length && <p>{wardrobePhotos(view).length ? '当前筛选没有照片，请切换“全部”查看' : '当前对话尚无已保存的着装照，生成完成后会自动出现在这里'}</p>}</div></div>}

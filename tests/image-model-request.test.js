@@ -34,8 +34,13 @@ test('direct and persistent generation use model-specific parameters and preserv
   try {
     await until(async () => { try { return (await call('/api/health')).status === 200 } catch { return false } })
     const input = { model: 'nano-banana-3', prompt: '公开测试色块', aspectRatio: '9:16', resolution: '1k', count: 1 }
-    assert.equal((await call('/api/image', input)).status, 200)
+    const openingBalance = (await call('/api/auth/me')).data.user.credits
+    const direct = await call('/api/image', input)
+    assert.equal(direct.status, 200)
+    assert.equal(direct.data.user.credits, openingBalance - 3)
     const created = await call('/api/waterfall/tasks', { ...input, aspectRatio: '16:9', resolution: '4k' }); assert.equal(created.status, 202)
+    assert.equal(created.data.user.credits, openingBalance - 6)
+    assert.equal(created.data.task.creditCostPerImage, 3)
     await until(async () => { const task = (await call(`/api/waterfall/tasks/${created.data.task.id}`)).data.task; assert.notEqual(task.status, 'failed', JSON.stringify(task.slots)); return task.status === 'succeeded' })
     assert.equal(calls.length, 2); assert.equal(calls[0].model, input.model); assert.equal(calls[0].aspectRatio, '9:16'); assert.equal(calls[0].imageSize, '1K'); assert.equal(calls[1].model, input.model); assert.equal(calls[1].aspectRatio, '16:9'); assert.equal(calls[1].imageSize, '4K'); assert.ok(calls.every((c) => !Object.hasOwn(c, 'quality')))
     const customInput = { ...input, model: 'gpt-image-2-vip', aspectRatio: '3840x1280' }
@@ -43,6 +48,7 @@ test('direct and persistent generation use model-specific parameters and preserv
     assert.equal(calls.at(-1).aspectRatio, '3840x1280')
     const customTask = await call('/api/waterfall/tasks', { ...customInput, aspectRatio: '2048x1024' })
     assert.equal(customTask.status, 202)
+    assert.equal(customTask.data.task.creditCostPerImage, 5)
     assert.equal(customTask.data.task.aspectRatio, '2048x1024')
     assert.equal(customTask.data.task.generationSize, '2048x1024')
     await until(async () => (await call(`/api/waterfall/tasks/${customTask.data.task.id}`)).data.task.status === 'succeeded')
@@ -72,7 +78,7 @@ test('direct and persistent generation use model-specific parameters and preserv
       for (const size of ['4096x2048', '3840x3840', '1024x256', '1025x1024', '480x480', '999999999999999999x1024']) {
         assert.equal((await call(path, { ...customInput, aspectRatio: size })).status, 400, size)
       }
-      for (const model of ['gpt-image-2', 'gpt-image-2.5', 'nano-banana-2.1', 'gpt-image-2.5-flare-t']) {
+      for (const model of ['nano-banana-2.1', 'gpt-image-2.5-flare-t']) {
         assert.equal((await call(path, { ...customInput, model })).status, 400, model)
       }
     }

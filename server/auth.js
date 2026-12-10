@@ -132,7 +132,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     }
     refreshDailyCredits(user)
     if (user.credits + (user.permanentCredits || 0) < amount) {
-      const error = new Error('积分不足，无法生成图片')
+      const error = new Error(`积分不足，本次需要 ${amount} 分`)
       error.status = 402
       throw error
     }
