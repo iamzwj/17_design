@@ -1,3 +1,4 @@
+import { answerBlocks } from './answerFormatting.js'
 import { HTML_BRIEF_PROMPT, HTML_PRESENTATION_SHORTCUT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { canWriteStrategyHtml, strategyHtmlRequest, STRATEGY_HTML_SKILL } from './strategyHtml.js'
 import { extractPresentation } from './htmlPresentation.js'
@@ -498,23 +499,32 @@ function AnswerText({ content, trailing, diagrams = true }) {
         block.trim() ? <AnswerText key={index} content={block} diagrams={false}/> : null
     )}{trailing}</div>
   }
-  const lines = text.split('\n')
-
-  const lastLine = lines.findLastIndex((line) => line.trim())
+  const blocks = answerBlocks(text)
+  const lastBlock = blocks.findLastIndex(block => block.type !== 'line' || block.text)
 
   function inline(value) {
     const clean = String(value).replace(/\s*\[\d+\]/g, '').trim()
     return clean.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part, index) => part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part.replace(/`([^`]+)`/g, '$1'))
   }
 
-  return <div className="answer-plain">{lines.map((raw, index) => {
-    const line = raw.trim()
+  return <div className="answer-plain">{blocks.map((block, index) => {
+    const suffix = index === lastBlock ? trailing : null
+    if (block.type === 'table') return <div key={index}>
+      <div className="answer-table-scroll" role="region" aria-label="答案表格" tabIndex={0}>
+        <table><thead><tr>{block.header.map((cell, column) => <th key={column} scope="col">{inline(cell)}</th>)}</tr></thead>
+          <tbody>{block.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column}>{inline(cell)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>{suffix}
+    </div>
+    if (block.type === 'rule') return <div key={index}><hr className="answer-rule"/>{suffix}</div>
+    if (block.type === 'code') return <div key={index}><pre className="answer-code"><code>{block.text}</code></pre>{suffix}</div>
+    const line = block.text
     if (!line) return <div className="answer-gap" key={`gap-${index}`}/>
     const heading = line.match(/^#{1,4}\s+(.+)$/)
     if (heading) return <h3 key={index}>{inline(heading[1])}</h3>
     const bullet = line.match(/^(?:[-*•]|\d+[.、])\s+(.+)$/)
     if (bullet) return <p className="answer-bullet" key={index}><i>•</i><span>{inline(bullet[1])}</span></p>
-    return <p key={index}>{inline(line)}{index === lastLine && trailing}</p>
+    return <p key={index}>{inline(line)}{suffix}</p>
   })}</div>
 }
 

@@ -1046,3 +1046,10 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
   .auth-modal-card { padding-block: 32px 34px; }
   .auth-modal-card .auth-brand { margin-bottom: 22px; }
 }
+
+.answer-table-scroll { max-width: 100%; overflow-x: auto; margin: .7em 0; }
+.answer-table-scroll table { width: 100%; border-collapse: collapse; text-align: start; }
+.answer-table-scroll :is(th, td) { padding: .55em .75em; border-bottom: 1px solid var(--dp-border, rgba(128, 128, 128, .35)); text-align: start; vertical-align: top; }
+.answer-table-scroll th { font-weight: 700; }
+.answer-rule { border: 0; border-top: 1px solid var(--dp-border, rgba(128, 128, 128, .35)); margin: 1em 0; }
+.answer-code { max-width: 100%; overflow-x: auto; }
