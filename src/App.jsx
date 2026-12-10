@@ -2098,7 +2098,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         const displayContent = presentationPlan ? message.content.replace(/^\[HTML演示稿规划\]\s*/, '').replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '').trimEnd() : message.content
         const priorRequest = type === 'chat' ? messages.slice(0, index).findLast(item => item.role === 'user')?.content : ''
         const htmlAction = canWriteStrategyHtml(type, message, priorRequest)
-          ? <button type="button" className="message-copy-button with-label generate-answer-html" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}><Icon name="file" size={15}/>生成 HTML</button>
+          ? <button type="button" className="ppt-download-button generate-answer-html" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}>生成 HTML</button>
           : null
         const answerBody = htmlAction ? activityFormalMarkdown(activityVisibleText(displayContent)) : activityVisibleText(displayContent)
         return <div ref={messageRef} className="assistant-turn text-answer has-copy-control" key={index}>
