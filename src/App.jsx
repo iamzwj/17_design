@@ -760,7 +760,7 @@ function AuthScreen({ onAuthenticated, onClose }) {
 
   return <div className="modal-scrim auth-modal-scrim" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section className="auth-card auth-modal-card glass-strong" role="dialog" aria-modal="true" aria-label="邮箱验证码登录">
     <button className="modal-close" onClick={onClose} aria-label="关闭"><Icon name="x"/></button>
-  <div className="auth-brand"><span className="brand-avatar"><BrandIcon alt="D-Gen"/></span><div><b>D-Gen</b><small>蝶发 AI 创作工作台</small></div></div>
+  <div className="auth-brand"><div className="auth-brand-lockup"><img src="/dgen-login-glass.jpeg" alt="D-Gen 蝶发 AI 工作台" width={2720} height={1530}/></div></div>
     <form className="auth-form" onSubmit={submit}>
       <label><span>企业邮箱</span><div className="email-local-field"><Icon name="mail" size={17}/><input type="text" inputMode="email" autoComplete="username" value={email} onChange={(e) => updateEmailLocal(e.target.value)} placeholder="邮箱账号" disabled={loading}/>{!email.includes('@') && <b>@onewo.com</b>}</div></label>
       <div className="auth-code-field"><label htmlFor="auth-login-code">{testIdentity ? '测试验证码' : '邮箱验证码'}</label><div><Icon name="shield" size={17}/><input id="auth-login-code" inputMode={testIdentity ? 'text' : 'numeric'} autoComplete="one-time-code" maxLength={testIdentity ? 64 : 6} value={code} onChange={event => setCode(testIdentity ? event.target.value : event.target.value.replace(/\D/g, ''))} placeholder="6 位验证码" disabled={loading}/>

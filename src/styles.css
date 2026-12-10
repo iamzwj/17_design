@@ -790,14 +790,20 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
   margin: 0 0 20px;
   text-align: center;
 }
-.auth-modal-card .auth-brand .brand-avatar {
-  flex: none;
-  width: 72px;
-  height: 50px;
-  margin: 0;
+.auth-brand-lockup {
+  width: min(100%, 300px);
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #17181c;
 }
-.auth-modal-card .auth-brand b { display: block; font-size: 24px; line-height: 1.2; }
-.auth-modal-card .auth-brand small { margin-top: 4px; }
+.auth-brand-lockup > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.36);
+}
 :root .auth-modal-card .auth-tabs {
   margin: 0 0 18px;
   padding: 0;
