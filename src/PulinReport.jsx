@@ -207,7 +207,7 @@ async function generate(season, owner = loadedKey) {
     const accessory = isVanke
       ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${draft.gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '沿用模板的丸子发髻、黑色发网和黄绿色头花。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
       : polo
-      ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。${polo.logo === yanxuanFullBadge.file && !season.half ? '保留原有发型，长发自然拨至佩戴者左肩后方，露出左上胸至门襟之间完整的深海军蓝布面。' : ''}`
+      ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
       : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
       ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
       : maleUniformAccessory(season.id)
@@ -226,8 +226,11 @@ async function generate(season, owner = loadedKey) {
       : isVanke
         ? vankeFullFraming
         : '9:16 竖版全身构图，完整头部到鞋子，左右各留边，四肢和衣物远离画面边缘。'
+    const badgeClearance = polo
+      ? `保留原有发型，长发自然拨到肩后。预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
+      : ''
     const result = await createConversationImageTask({
-      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
+      prompt: `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`,
       images, model: UNIFORM_IMAGE_MODEL, resolution: '1k', quality: 'high', aspectRatio: season.half ? '3:4' : '9:16', knowledge: {},
     })
     const taskId = result.task.id
@@ -281,6 +284,19 @@ async function teamIdentityReference(source, index) {
   ctx.fillText(`人物 ${index + 1} / 同一人的原图与上半身细节`, 35, 65)
   return canvas.toDataURL('image/jpeg', .95)
 }
+function isUniformBadgeFabric(data, yellowShirt) {
+  for (let pixel = 0; pixel < data.length; pixel += 4) {
+    const red = data[pixel]
+    const green = data[pixel + 1]
+    const blue = data[pixel + 2]
+    const matchesFabric = yellowShirt
+      ? red >= 165 && green >= 145 && red >= green && red - green <= 48 && green >= blue + 8
+      : blue >= red + 7 && blue >= green + 4 && blue <= 150
+    if (!matchesFabric || data[pixel + 3] !== 255) return false
+  }
+  return true
+}
+
 async function cropPortraitPhoto(url, half, poloLogo) {
   const image = await loadImage(url)
   const { naturalWidth, naturalHeight } = image
@@ -306,26 +322,21 @@ async function cropPortraitPhoto(url, half, poloLogo) {
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
     const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=5' : ''}`)))
     context.imageSmoothingQuality = 'high'
-    badges.forEach((badge, i) => {
+    const placements = badges.map((badge, i) => {
       const logo = logos[i]
       const logoWidth = canvas.width * badge.width
       const logoHeight = logoWidth * logo.naturalHeight / logo.naturalWidth
       const left = canvas.width * badge.x - logoWidth / 2
       const top = canvas.height * badge.y - logoHeight / 2
-      if (badge === yanxuanFullBadge) {
-        const { data } = context.getImageData(Math.floor(left), Math.floor(top), Math.ceil(left + logoWidth) - Math.floor(left), Math.ceil(top + logoHeight) - Math.floor(top))
-        // Fail closed when the chest area includes hair, skin, or background.
-        for (let pixel = 0; pixel < data.length; pixel += 4) {
-          const red = data[pixel]
-          const green = data[pixel + 1]
-          const blue = data[pixel + 2]
-          if (blue < red + 7 || blue < green + 4 || blue > 150) {
-            throw new Error('左胸胸标区域未完整露出，请重试生成。')
-          }
-        }
+      const sampleX = Math.floor(left)
+      const sampleY = Math.floor(top)
+      const { data } = context.getImageData(sampleX, sampleY, Math.ceil(left + logoWidth) - sampleX, Math.ceil(top + logoHeight) - sampleY)
+      if (!isUniformBadgeFabric(data, poloLogo === vankeNameplate)) {
+        throw new Error('胸标区域未完整露出，请重试生成。')
       }
-      context.drawImage(logo, left, top, logoWidth, logoHeight)
+      return [logo, left, top, logoWidth, logoHeight]
     })
+    for (const placement of placements) context.drawImage(...placement)
   }
   return canvas.toDataURL('image/png')
 }
