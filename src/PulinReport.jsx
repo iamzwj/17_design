@@ -206,7 +206,7 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
     : polo
     ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
     : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
-    ? '使用女款制服。领口只佩戴第二张参考图中的金棕色领花：两片交叠向下的尖角，第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。不放大徽章，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
+    ? '使用女款制服。领口只佩戴第二张参考图样式的明亮鲜艳暖金黄色（饱和度高、色泽鲜亮的姜黄偏金色，带细微织纹，不要暗淡灰褐或发白卡其色）领花：整体尺寸饱满偏大一些，织带更宽阔、两片交叠向下的尖角舒展垂坠至胸前上方（穿西装时自然填满领口 V 区），第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。圆徽保持小巧、不放大圆徽，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
     : maleUniformAccessory(season.id)
   const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
   const clothingColor = colorId === 'gray' ? '中灰' : '黑'
@@ -332,8 +332,8 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   if (poloLogo) {
     const badges = poloLogo === vankeNameplate
       ? [
-          { file: 'vanke-shield.png', x: half ? 0.36 : 0.437, y: half ? 0.65 : 0.275, width: half ? 0.093 : 0.053 },
-          { file: poloLogo, x: half ? 0.64 : 0.574, y: half ? 0.63 : 0.27, width: half ? 0.12 : 0.069 },
+          { file: 'vanke-shield.png', x: half ? 0.36 : 0.45, y: half ? 0.65 : 0.252, width: half ? 0.093 : 0.053 },
+          { file: poloLogo, x: half ? 0.64 : 0.558, y: half ? 0.63 : 0.248, width: half ? 0.12 : 0.069 },
         ]
       : !half && poloLogo === yanxuanFullBadge.file ? [yanxuanFullBadge]
       : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
