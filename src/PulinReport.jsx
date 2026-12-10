@@ -712,7 +712,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
           </fieldset></div>
           {hasBusiness && pendingSeasons.length > 0 && <div className="generation-submit pr-generation-submit">
-            <span id="uniform-credit-cost" className="generation-credit-cost" title={`每张 ${photoCredits} 分，质检未通过时最多自动重生成 ${UNIFORM_MAX_ATTEMPTS - 1} 次，每次另计。`}>消耗 <b>{wardrobeCredits}</b> 分</span>
+            <span id="uniform-credit-cost" className="generation-credit-cost">消耗 <b>{wardrobeCredits}</b> 分</span>
             <button className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : '生成'}</button>
           </div>}
         </div>
