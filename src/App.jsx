@@ -713,7 +713,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             setConfirmLogout(value => !value)
           }}><Icon name="logout" size={16}/><span>退出登录</span><Icon name="chevron" size={14}/></button>
         </div>}
-        {user ? <div className="account-credit-row"><button className="account" onMouseEnter={keepAccountMenuOpen} onClick={() => { keepAccountMenuOpen(); setAccountExpanded((value) => !value) }}><span>{user.email.slice(0, 2).toUpperCase()}</span><b>{user.email.split('@')[0]}<small>积分 {user.credits ?? 100}</small></b></button><button className="account-redeem" type="button" onClick={openRedemption}>兑积分</button></div> : <button className="guest-account" onClick={onLogin}><Icon name="lock" size={16}/><span>登录以使用 AI 功能</span></button>}
+        {user ? <div className="account-credit-row"><button className="account" onMouseEnter={keepAccountMenuOpen} onClick={() => { keepAccountMenuOpen(); setAccountExpanded((value) => !value) }}><span>{user.email.slice(0, 2).toUpperCase()}</span><b>{user.email.split('@')[0]}<small>积分 {user.credits ?? 100}</small></b></button><button className="account-redeem" type="button" onClick={openRedemption}>兑积分</button></div> : <button className="guest-account" onClick={onLogin}><Icon name="lock" size={16}/><span>登录使用完整功能</span></button>}
       </div>
     </aside>
   </>
