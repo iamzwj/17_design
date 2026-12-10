@@ -1036,3 +1036,14 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .chat-reply-actions:has(.generate-answer-html) { flex-wrap: wrap; }
 .chat-reply-actions .generate-answer-html { opacity: 1; transform: none; pointer-events: auto; }
 .chat-reply-actions button:disabled{cursor:not-allowed;filter:opacity(.5)}
+
+.auth-modal-card {
+  padding-block: 44px 44px;
+}
+.auth-modal-card .auth-brand {
+  margin-bottom: 27px;
+}
+@media (max-width: 520px), (max-height: 620px) {
+  .auth-modal-card { padding-block: 32px 34px; }
+  .auth-modal-card .auth-brand { margin-bottom: 22px; }
+}
