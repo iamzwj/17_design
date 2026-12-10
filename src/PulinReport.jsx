@@ -550,6 +550,47 @@ const uniformOptions = [
   ...poloUniforms.map(({ business }) => ({ value: business, label: business })),
 ]
 
+const uniformCropOptions = [
+  { label: '胸像', height: 0.35 },
+  { label: '齐腰半身', height: 0.51 },
+]
+
+function UniformCrops({ photo, title, onPreview }) {
+  const [result, setResult] = useState(null)
+  useEffect(() => {
+    let current = true
+    loadImage(photo).then(image => {
+      const crops = uniformCropOptions.map(({ label, height }) => {
+        const cropHeight = Math.round(image.naturalHeight * height)
+        const cropWidth = Math.min(image.naturalWidth, Math.round(cropHeight * 5 / 7))
+        const canvas = document.createElement('canvas')
+        canvas.width = cropWidth
+        canvas.height = cropHeight
+        canvas.getContext('2d').drawImage(image, Math.round((image.naturalWidth - cropWidth) / 2), 0, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight)
+        return { label, url: canvas.toDataURL('image/png') }
+      })
+      if (current) setResult({ photo, crops })
+    }).catch(() => {
+      if (current) setResult({ photo, error: true })
+    })
+    return () => { current = false }
+  }, [photo])
+
+  if (result?.photo !== photo) return null
+  if (result.error) return <p role="status">半身裁切未完成，可下载全身照。</p>
+  return <div className="pr-uniform-crops">
+    {result.crops.map(({ label, url }) => {
+      const name = `${title} · ${label}`
+      return <div key={label}>
+        <button type="button" className="pr-photo-preview" aria-label={`预览${name}`} onClick={() => onPreview({ url, title: name })}>
+          <img src={url} alt={name}/>
+        </button>
+        <button type="button" onClick={() => void downloadGeneratedImage(url, name)}>下载{label}</button>
+      </div>
+    })}
+  </div>
+}
+
 export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
   const title = portraitOnly ? '工装照制作' : '朴邻战报制作'
   const toolType = portraitOnly ? 'uniform-photo' : 'pulin-report'
@@ -601,7 +642,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   if (!ready) return <WorkspaceLoading>{portraitOnly ? '正在读取工装照草稿…' : '正在读取战报草稿…'}</WorkspaceLoading>
   const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
   const selectedPolo = portraitOnly && poloUniforms.find(uniform => uniform.business === view.uniformBusiness)
-  const half = view.framing === 'half'
+  const half = !portraitOnly && view.framing === 'half'
   const availableSeasons = selectedPolo
     ? poloSeasons(selectedPolo, half)
     : view.uniformBusiness === 'generic' ? (half ? halfSeasons : seasons) : (half ? pulinHalfStyles : pulinStyles)
@@ -669,17 +710,17 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current => ({ ...current, gender: 'male', ...(portraitOnly ? { wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' } : {}) })) }}/>男款</label>
             <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current => ({ ...current, gender: 'female', ...(portraitOnly ? { wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' } : {}) })) }}/>女款</label>
           </fieldset></div>}
-          <div className="pr-portrait-field pr-portrait-framing">{!portraitOnly && <span>构图</span>}<fieldset className="pr-segments" aria-label="构图">
+          {!portraitOnly && <div className="pr-portrait-field pr-portrait-framing"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
             <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
-          </fieldset></div>
+          </fieldset></div>}
           {hasBusiness && pendingSeasons.length > 0 && <div className="generation-submit pr-generation-submit">
             <span id="uniform-credit-cost" className="generation-credit-cost">消耗 <b>{wardrobeCredits}</b> 分</span>
             <button className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : '生成'}</button>
           </div>}
         </div>
       </div>
-      {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${view.framing === 'half' ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
+      {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${half ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
         const maleExample = maleVanke && /^vanke-short(?:-half)?$/.test(season.id) ? `/uniform-examples/${season.id.replace("vanke-", "vanke-male-")}.webp` : null
         const styleName = uniformStyleName(season)
         const card = view.cards[season.id]
@@ -699,6 +740,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
             {photo && <button onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
             {(photo || card?.error) && <button disabled={!canGenerate || generating} onClick={() => void generate(season)}>{photo ? '重新生成' : '重试'} · {photoCredits} 分</button>}
           </div>
+          {portraitOnly && photo && <UniformCrops photo={photo} title={styleName} onPreview={setPreview}/>}
         </article>
       })}</div>}
     </div>
