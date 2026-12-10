@@ -33,11 +33,11 @@ test('direct and persistent generation use model-specific parameters and preserv
   async function until(check) { for (let i = 0; i < 100; i++) { const value = await check(); if (value) return value; await new Promise((r) => setTimeout(r, 100)) }; throw Error(logs) }
   try {
     await until(async () => { try { return (await call('/api/health')).status === 200 } catch { return false } })
-    const input = { model: 'nano-banana-2.1', prompt: '公开测试色块', aspectRatio: '9:16', resolution: '1k', count: 1 }
+    const input = { model: 'nano-banana-3', prompt: '公开测试色块', aspectRatio: '9:16', resolution: '1k', count: 1 }
     assert.equal((await call('/api/image', input)).status, 200)
     const created = await call('/api/waterfall/tasks', { ...input, aspectRatio: '16:9', resolution: '4k' }); assert.equal(created.status, 202)
     await until(async () => { const task = (await call(`/api/waterfall/tasks/${created.data.task.id}`)).data.task; assert.notEqual(task.status, 'failed', JSON.stringify(task.slots)); return task.status === 'succeeded' })
-    assert.equal(calls.length, 2); assert.equal(calls[0].model, input.model); assert.equal(calls[0].aspectRatio, '9:16'); assert.equal(calls[0].imageSize, '1K'); assert.equal(calls[1].aspectRatio, '16:9'); assert.equal(calls[1].imageSize, '4K'); assert.ok(calls.every((c) => !Object.hasOwn(c, 'quality')))
+    assert.equal(calls.length, 2); assert.equal(calls[0].model, input.model); assert.equal(calls[0].aspectRatio, '9:16'); assert.equal(calls[0].imageSize, '1K'); assert.equal(calls[1].model, input.model); assert.equal(calls[1].aspectRatio, '16:9'); assert.equal(calls[1].imageSize, '4K'); assert.ok(calls.every((c) => !Object.hasOwn(c, 'quality')))
     const customInput = { ...input, model: 'gpt-image-2-vip', aspectRatio: '3840x1280' }
     assert.equal((await call('/api/image', customInput)).status, 200)
     assert.equal(calls.at(-1).aspectRatio, '3840x1280')

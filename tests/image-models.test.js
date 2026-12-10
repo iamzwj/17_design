@@ -4,7 +4,7 @@ import { IMAGE_MODEL_OPTIONS, availableImageModel, imageQualityForModel, support
 import { imageModelInput } from '../server/imageModelInput.js'
 
 test('the image picker uses the canonical Vibbit model IDs', () => {
-  assert.deepEqual(IMAGE_MODEL_OPTIONS.map((x) => x.value), ['gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', 'nano-banana-2.1', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'])
+  assert.deepEqual(IMAGE_MODEL_OPTIONS.map((x) => x.value), ['gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', 'nano-banana-2.1', 'nano-banana-3', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'])
   assert.equal(availableImageModel('gpt-image-2.5-flare-t'), 'gpt-image-2.5-flare')
   assert.equal(availableImageModel('gpt-image-2.5-sunburst-t'), 'gpt-image-2.5-sunburst')
   assert.equal(imageQualityForModel('gpt-image-2.5-flare', 'high'), 'auto')

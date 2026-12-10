@@ -19,7 +19,8 @@ import { isMaiziImageModel, createMaiziImageClient } from './maiziImages.js'
 import { VIBBIT_IMAGE_MODELS, canonicalImageModel } from '../shared/vibbitImageModels.js'
 import { vibbitApi, submitVibbitImage, pollVibbitImage } from './vibbitImages.js'
 import { setTimeout as delay } from 'node:timers/promises'
-import { BANANA_IMAGE_MODEL, BANANA_RATIOS, imageModelInput } from './imageModelInput.js'
+import { imageModelInput } from './imageModelInput.js'
+import { BANANA_IMAGE_MODELS, BANANA_RATIOS } from '../shared/bananaImageModels.js'
 import express from 'express'
 import { installKnowledge } from './knowledge/index.js'
 import fs from 'node:fs'
@@ -100,7 +101,7 @@ const MAIZI_GROK_MODEL = 'grok-imagine-2.0-t'
 const maiziWaterfallModels = new Set([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL, MAIZI_GROK_MODEL])
 const maiziSunburstModels = new Set([MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL])
 const grokRatios = new Set(['1:1','2:3','3:2','3:4','4:3','9:16','16:9'])
-const imageModels = new Set(['gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', BANANA_IMAGE_MODEL, ...VIBBIT_IMAGE_MODELS])
+const imageModels = new Set(['gpt-image-2', 'gpt-image-2-vip', 'gpt-image-2.5', 'gpt-image-2.6', ...BANANA_IMAGE_MODELS, ...VIBBIT_IMAGE_MODELS])
 const imageResolutions = new Set(['1k', '2k', '4k'])
 const supportedImageRatios = new Set(Object.keys(standardImageSizes))
 const DEFAULT_IMAGE_ASPECT_RATIO = '9:16'
@@ -139,7 +140,7 @@ const festivalAssetFiles = {
 function supportsImageRatio(model, resolution, ratio) {
   if (parseCustomImageSize(ratio)) return !validateCustomImageSize(model, ratio)
   if (model === MAIZI_GROK_MODEL) return grokRatios.has(ratio)
-  if (model === BANANA_IMAGE_MODEL || maiziSunburstModels.has(model)) return BANANA_RATIOS.has(ratio)
+  if (BANANA_IMAGE_MODELS.has(model) || maiziSunburstModels.has(model)) return BANANA_RATIOS.has(ratio)
   if (!extremeImageRatios.has(ratio)) return supportedImageRatios.has(ratio)
   return ['gpt-image-2-vip', 'gpt-image-2.5-sunburst'].includes(upstreamImageModel(model)) && ['2k', '4k'].includes(String(resolution).toLowerCase())
 }
@@ -162,7 +163,7 @@ function imageModelSettings(model, resolution, quality) {
   const selectedQuality = VIBBIT_IMAGE_MODELS.has(selectedModel) ? 'auto' : String(quality || DEFAULT_IMAGE_QUALITY).toLowerCase()
   if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && !imageQualities.has(selectedQuality)) throw Object.assign(new Error('出图质量仅支持 low、medium、high、xhigh 或 max'), { status: 400 })
   if (!maiziSunburstModels.has(selectedModel) && !VIBBIT_IMAGE_MODELS.has(selectedModel) && ['xhigh', 'max', 'auto'].includes(selectedQuality)) throw Object.assign(new Error('此模型仅支持 low、medium 或 high 质量'), { status: 400 })
-  if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && ![BANANA_IMAGE_MODEL, 'gpt-image-2-vip', MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(selectedModel)) return { model: selectedModel, resolution: '1k', quality: selectedQuality }
+  if (!VIBBIT_IMAGE_MODELS.has(selectedModel) && ![...BANANA_IMAGE_MODELS, 'gpt-image-2-vip', MAIZI_SUNBURST_MODEL, MAIZI_SR_MODEL].includes(selectedModel)) return { model: selectedModel, resolution: '1k', quality: selectedQuality }
   const selectedResolution = String(resolution || '2k').toLowerCase()
   if (!imageResolutions.has(selectedResolution)) throw Object.assign(new Error('清晰度仅支持 1K、2K 或 4K'), { status: 400 })
   return { model: selectedModel, resolution: selectedResolution, quality: selectedQuality }
