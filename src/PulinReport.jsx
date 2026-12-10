@@ -177,17 +177,24 @@ async function reviewVankePlacket(url, half) {
 
 async function reviewUniform(url, example, rules) {
   const images = await Promise.all([url, example].map(source => compressReference(source, 1200)))
-  const { content } = await generateText({
+  const request = {
     imageAnalysisMode: 'general',
     knowledge: {},
     messages: [{ role: 'user', content: [
       { type: 'text', text: `审核第一张生成图，第二张是着装示意图。按要求检查正脸正肩、全身或半身取景、衣服颜色款式、袖长、门襟、配饰及徽章位置。人物身份应与示意图不同，不因五官不同判失败。检查实际像素，不能从要求推断已经符合。长袖POLO如果有从领口贯穿到腰部的开襟或一排纽扣，必须判失败。要求：${rules}。仅返回 JSON 对象 {"pass":true,"reason":""} 或 {"pass":false,"reason":"具体可见的差异"}。` },
       ...images.map(source => ({ type: 'image_url', image_url: { url: source } })),
     ] }],
-  })
-  const result = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
-  if (typeof result.pass !== 'boolean') throw new Error('审核结果无法识别，请重试')
-  return result
+  }
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const { content } = await generateText(request)
+    try {
+      const verdict = JSON.parse(String(content ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+      if (typeof verdict?.pass === 'boolean') return verdict
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error
+    }
+  }
+  throw new Error('图片已生成，但着装审核未返回有效结果，请重试。')
 }
 
 async function finish(id, taskId, owner) {
@@ -722,7 +729,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           </div>
           {(maleExample || (showExample && !season.id.startsWith('pulin-long'))) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
-          {card?.error && <p role="alert">{card.error}</p>}
+          {card?.error && <p role="alert">{/not valid JSON|Unexpected token/.test(card.error) ? '图片已生成，但着装审核未返回有效结果，请重试。' : card.error}</p>}
           <div className="pr-card-actions">
             {photo && <button onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
             {(photo || card?.error) && <button title="每张按次扣分，质检未通过最多自动重生成两次" disabled={!canGenerate || generating} onClick={() => void generate(season)}>{photo ? '重新生成' : '重试'} · {photoCredits} 分</button>}
