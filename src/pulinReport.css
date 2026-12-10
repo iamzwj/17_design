@@ -355,16 +355,6 @@
 .pr-uniform-crops > div > button:last-child { width: 100%; border: 1px solid var(--dp-rule); border-radius: 8px; background: var(--dp-panel); color: var(--dp-ink); }
 .pr-history-grid img { object-fit: contain; }
 
-.pr-uniform-workspace .pr-portrait-actions .pr-file-button {
-  background: transparent;
-  border: 1px solid var(--dp-rule);
-  color: var(--dp-ink);
-  font-size: 13px;
-  font-weight: 500;
-  padding: 6px 12px;
-  min-height: 36px;
-}
-
 .pr-uniform-waterfall {
   display: grid;
   gap: 18px;

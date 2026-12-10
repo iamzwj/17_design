@@ -807,7 +807,6 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   const [historyFilter, setHistoryFilter] = useState('all')
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
-  const fileInputRef = useRef(null)
 
   useEffect(() => {
     uniformListeners.add(setView)
@@ -913,14 +912,14 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
         <div {...imageDropProps} className="pr-portrait-row pr-portrait-row-compact">
           {composer.portrait
             ? <div className="pr-portrait-reference">
-              <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={uploadPortrait}/>
+              <input type="file" accept="image/*" hidden onChange={uploadPortrait}/>
               <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: composer.portrait, title: '人物形象照' })}><img src={composer.portrait} alt="已上传的形象照"/></button>
               <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" onClick={() => {
                 updateUniform(current => ({ ...current, composer: { ...current.composer, portrait: '' } }))
                 setError('')
               }}>×</button>
             </div>
-            : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input ref={fileInputRef} type="file" accept="image/*" aria-label="上传人物形象照" onChange={uploadPortrait}/></label>}
+            : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" onChange={uploadPortrait}/></label>}
           <div className="pr-portrait-field pr-portrait-business">
             <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
               if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
@@ -946,7 +945,6 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
               <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'male' } })) }}/>男款</label>
               <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'female' } })) }}/>女款</label>
             </fieldset></div>}
-            {composer.portrait && <button type="button" className="pr-file-button" onClick={() => fileInputRef.current?.click()}>更换头像</button>}
             {hasBusiness && <div className="generation-submit pr-generation-submit">
               <span id="uniform-credit-cost" className="generation-credit-cost">消耗 <b>{wardrobeCredits}</b> 分</span>
               <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClick={spawnTask}>生成</button>
@@ -954,25 +952,26 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
           </div>
         </div>
 
-        {tasks.length === 0 && (
-          !hasBusiness
-            ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: '32px 16px', textAlign: 'center' }}>请选择业务及相应信息。</p>
-            : <div className={`pr-cards pr-uniform-results${selectedPolo ? ' pr-yanxuan-results' : ''}`}>
-              {visibleSeasons.map(season => {
-                const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
-                const styleName = uniformStyleName(season)
-                const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
-                return <div className="pr-uniform-result" key={season.id}>
-                  <article>
-                    <h3>{styleName}</h3>
-                    <div className="pr-image">
-                      {maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'}/>}
-                    </div>
-                    {(maleExample || showExample) && <small className="pr-example-label">示意图</small>}
-                  </article>
-                </div>
-              })}
-            </div>
+        {!hasBusiness && tasks.length === 0 && (
+          <p className="pr-photo-help" role="status" style={{ margin: 0, padding: '32px 16px', textAlign: 'center' }}>请选择业务及相应信息。</p>
+        )}
+        {hasBusiness && (
+          <div className={`pr-cards pr-uniform-results${selectedPolo ? ' pr-yanxuan-results' : ''}`}>
+            {visibleSeasons.map(season => {
+              const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
+              const styleName = uniformStyleName(season)
+              const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
+              return <div className="pr-uniform-result" key={season.id}>
+                <article>
+                  <h3>{styleName}</h3>
+                  <div className="pr-image">
+                    {maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'}/>}
+                  </div>
+                  {(maleExample || showExample) && <small className="pr-example-label">示意图</small>}
+                </article>
+              </div>
+            })}
+          </div>
         )}
 
         {tasks.length > 0 && (
