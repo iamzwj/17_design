@@ -345,8 +345,12 @@
 .pulin-report .pr-generation-submit { margin-inline-start: auto; }
 
 .pr-uniform-results article > .pr-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.pr-uniform-crops { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; width: min(100%, 184px); margin-top: 12px; }
+.pr-uniform-crops { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; width: 100%; }
 .pr-uniform-crops > div { display: grid; min-width: 0; gap: 6px; align-content: start; }
 .pulin-report .pr-uniform-results .pr-uniform-crops .pr-photo-preview { padding: 0; height: auto; overflow: hidden; border-radius: 8px; }
 .pr-uniform-crops img { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: contain; }
 .pr-uniform-crops > div > button:last-child { min-height: 36px; padding: 4px; font-size: 11px; line-height: 1.2; white-space: normal; }
+
+.pr-uniform-result { display: grid; min-width: 0; align-content: start; gap: 12px; }
+.pr-uniform-crops > div > button:last-child { width: 100%; border: 1px solid var(--dp-rule); border-radius: 8px; background: var(--dp-panel); color: var(--dp-ink); }
+.pr-history-grid img { object-fit: contain; }
