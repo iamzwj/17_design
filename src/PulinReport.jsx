@@ -375,7 +375,7 @@ function detectShirtChest(context, width, height, yellowShirt) {
       if (col - curLeft > spanRight - spanLeft) { spanLeft = curLeft; spanRight = col }
     } else if (curLeft !== -1) {
       xGap++
-      if (xGap > 4) { curLeft = -1; xGap = 0 }
+      if (xGap > Math.max(6, Math.round(width * 0.015))) { curLeft = -1; xGap = 0 }
     }
   }
   if (spanLeft < 0 || (spanRight - spanLeft) < width * 0.25) return null
@@ -406,7 +406,7 @@ async function cropPortraitPhoto(url, half, poloLogo) {
       ? [
           {
             file: 'vanke-shield.png',
-            x: half ? 0.36 : chest ? chest.center - 0.15 * chest.span : 0.448,
+            x: half ? 0.36 : chest ? chest.center - 0.185 * chest.span : 0.432,
             y: half ? 0.65 : chest ? chest.chestY : 0.285,
             width: half ? 0.093 : chest ? Math.min(0.062, Math.max(0.048, chest.span * 0.132)) : 0.055,
           },
@@ -1070,33 +1070,39 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                 <span>着装示例</span>
               </div>
               <div className={`pr-example-strip-list${visibleSeasons.length === 2 ? ' pr-example-strip-two' : ''}`}>
-                {visibleSeasons.map(season => {
-                  const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
-                  const styleName = uniformStyleName(season)
-                  const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
-                  const exampleSrc = maleExample
-                    ? maleExample
-                    : showExample
-                      ? (selectedPolo
-                        ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, composer.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`)
-                        : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
-                      : ''
-                  return <div className="pr-example-card" key={season.id}>
-                    <div className="pr-image">
-                      {exampleSrc && (
-                        <button
-                          type="button"
-                          className="pr-photo-preview"
-                          aria-label={`预览${title}示意图`}
-                          onClick={() => setPreview({ url: exampleSrc, title: `${title}（示意图）` })}
-                        >
-                          <img src={exampleSrc} alt={maleExample ? `${title}男款示意图` : `${title}示意图`}/>
-                        </button>
-                      )}
+                {(() => {
+                  const exampleItems = visibleSeasons.map(season => {
+                    const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
+                    const styleName = uniformStyleName(season)
+                    const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
+                    const exampleSrc = maleExample
+                      ? maleExample
+                      : showExample
+                        ? (selectedPolo
+                          ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, composer.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`)
+                          : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
+                        : ''
+                    return { season, maleExample, styleName, title, exampleSrc }
+                  })
+                  const exampleUrls = exampleItems.map(item => item.exampleSrc).filter(Boolean)
+                  return exampleItems.map(({ season, maleExample, styleName, title, exampleSrc }) => (
+                    <div className="pr-example-card" key={season.id}>
+                      <div className="pr-image">
+                        {exampleSrc && (
+                          <button
+                            type="button"
+                            className="pr-photo-preview"
+                            aria-label={`预览${title}示意图`}
+                            onClick={() => setPreview({ url: exampleSrc, urls: exampleUrls, title: `${title}（示意图）` })}
+                          >
+                            <img src={exampleSrc} alt={maleExample ? `${title}男款示意图` : `${title}示意图`}/>
+                          </button>
+                        )}
+                      </div>
+                      <span>{styleName}</span>
                     </div>
-                    <span>{styleName}</span>
-                  </div>
-                })}
+                  ))
+                })()}
               </div>
             </div>
           )}
@@ -1182,7 +1188,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
         {derivesCrops && historyFilter !== 'full' && <UniformHistoryCrops photo={photo} onPreview={setPreview}/>}
       </Fragment>
     })}</div>{!history.length && <p>{allPhotos.length ? '当前筛选没有照片，请切换“全部”查看' : '尚无已保存的工装照，生成完成后会自动出现在这里'}</p>}</div></div>}
-    {preview && createPortal(<ImagePreview url={preview.url} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
+    {preview && createPortal(<ImagePreview url={preview.url} urls={preview.urls} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
   </section>
 }
 
@@ -1364,7 +1370,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
         {derivesCrops && historyFilter !== 'full' && <UniformHistoryCrops photo={photo} onPreview={setPreview}/>}
       </Fragment>
     })}</div>{!history.length && <p>{wardrobePhotos(view).length ? '当前筛选没有照片，请切换“全部”查看' : '当前对话尚无已保存的着装照，生成完成后会自动出现在这里'}</p>}</div></div>}
-    {preview && createPortal(<ImagePreview url={preview.url} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
+    {preview && createPortal(<ImagePreview url={preview.url} urls={preview.urls} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
     {sourcePicker && <div className="pr-overlay" onClick={() => setSourcePicker(false)}><div className="pr-modal pr-source-modal" role="dialog" aria-modal="true" aria-label="选择照片来源" onClick={e => e.stopPropagation()}><header><h2>选择照片来源</h2><button type="button" onClick={() => setSourcePicker(false)}>关闭</button></header><div className="pr-source-options"><button type="button" onClick={() => { setSourcePicker(false); reportFileRef.current?.click() }}>上传本地照片</button><button type="button" onClick={() => { setSourcePicker(false); setPicker(true) }}>选择已生成照片</button></div></div></div>}
     {picker && <div className="pr-overlay" onClick={() => setPicker(false)}><div className="pr-modal" role="dialog" aria-modal="true" aria-label="选择着装照" onClick={e => e.stopPropagation()}><header><h2>选择着装照</h2><button onClick={() => setPicker(false)}>完成</button></header><p>{view.mode === 'single' ? '单人模式：选择一张' : '多人模式：最多选择八张（含上传形象照）'}</p><div className="pr-cards">{wardrobePhotos(view).map(photo => <button key={photo.id} aria-pressed={(view.selectedWardrobe || []).includes(photo.id)} onClick={() => { update(current => { const chosen=(current.selectedWardrobe || []).filter(id => wardrobePhotos(current).some(photo => photo.id === id && photo.url)); const next=current.mode==='single' ? [photo.id] : chosen.includes(photo.id) ? chosen.filter(id=>id!==photo.id) : chosen.length + current.people.length < 8 ? [...chosen,photo.id] : chosen; return {...current,selected:'',selectedWardrobe:next,...(current.mode==='single'?{people:[]}:{})}; }); if(view.mode==='single')setPicker(false); }}><img src={photo.url} alt={wardrobeName(photo)}/><b>{(view.selectedWardrobe || []).includes(photo.id) ? '✓ ' : ''}{wardrobeName(photo)}</b></button>)}</div>{!wardrobePhotos(view).length && <p>当前对话还没有生成的人物着装照。</p>}</div></div>}
   </section>
