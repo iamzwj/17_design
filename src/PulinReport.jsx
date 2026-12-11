@@ -194,7 +194,7 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
   const female = !generic && !polo && gender === 'female'
   if (female) {
     const collarReferences = await Promise.all([
-      '/pulin-collar-reference.png',
+      `/uniform-examples/pulin-female-${season.id}.webp`,
       '/pulin-collar-emblem-reference.png',
     ].map(async path => {
       const response = await fetch(path)
@@ -214,7 +214,7 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
     : polo
     ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '58.5%、纵向 29%'}（从左上角算起）。`
     : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
-    ? '使用女款制服。领口只佩戴第二张参考图样式的柔和浅橙色（与朴邻浅橙色领带一致的温和亮浅橙色，带细微织纹，不要刺眼荧光橙、偏黄卡其色或暗淡灰褐）领花：尺寸适中偏小巧精致（不显宽大夸张），两片交叠向下的尖角自然垂坠在领口下方（穿西装外套时领花位于西装领口内侧，两侧边缘被西装翻领自然遮住一部分，禁止压在西装翻领外面），第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。圆徽保持小巧、不放大圆徽，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
+    ? '第二张参考图是本次女款着装与领花的唯一标准示范（只使用第一张图还原人物五官、发型与身份，不继承第二张图的人脸，也不继承第一张图的服装）。领口必须佩戴与第二张参考图完全一致的柔和浅蜜桃橙色（浅橙粉色）素面双尖领花：纯色细密织纹、无任何杂色条纹或斑驳纹理，禁止卡其褐色、土黄色或粗麻质感；版型、宽度、长度及在衬衫领口下的垂坠位置完全复现第二张图（穿西装外套时领花位于西装领口内侧，两侧边缘被西装翻领自然遮住一部分，禁止压在西装翻领外面）。第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据：徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留鸟喙、展开双翼和尖尾，不改画为圆点、眼形、空心圆或其他图案，圆徽保持小巧、不放大，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
     : maleUniformAccessory(season.id)
   const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
   const clothingColor = colorId === 'gray' ? '中灰' : '黑'
