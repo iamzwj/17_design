@@ -32,7 +32,8 @@ const genericStyles = [
 const genericHalfStyles = genericStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
 function vankeExampleUrl(id, gender) {
   const file = gender === 'male' ? id.replace('vanke-', 'vanke-male-') : id
-  return `/uniform-examples/${file}.webp?v=badge-7`
+  const ext = gender === 'male' ? 'webp' : 'jpg'
+  return `/uniform-examples/${file}.${ext}?v=badge-8`
 }
 const vankeNameplate = 'vanke-nameplate.png'
 const yanxuanFullBadge = { file: 'yanxuan-logo.png', x: 0.585, y: 0.292, width: 0.085 }
@@ -1060,7 +1061,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                     ? maleExample
                     : showExample
                       ? (selectedPolo
-                        ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-7' : 'untucked-3'}`
+                        ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, composer.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`)
                         : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
                       : ''
                   return <div className="pr-example-card" key={season.id}>
@@ -1310,7 +1311,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-7' : 'untucked-3'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
+              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, view.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`) : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
           </div>
           {(maleExample || (showExample)) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
