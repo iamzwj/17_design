@@ -1068,7 +1068,6 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
             <div className="pr-example-tray-wrap">
               <div className="pr-example-tray-head">
                 <span>着装示例</span>
-                <small>点击放大 ↗</small>
               </div>
               <div className={`pr-example-strip-list${visibleSeasons.length === 2 ? ' pr-example-strip-two' : ''}`}>
                 {visibleSeasons.map(season => {
