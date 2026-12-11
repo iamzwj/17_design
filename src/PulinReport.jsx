@@ -164,7 +164,7 @@ export async function resumePulinReportTasks(taskId) {
   const current = taskStates.get(owner)
   window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: (current.reportStatus === 'running' || Object.values(current.cards || {}).some(card => card.status === 'running')) ? 'running' : 'idle' } }))
 }
-const uniformVersion = (id, pulin, generic) => generic && /^(summer|generic-long|spring)(-half)?$/.test(id) ? 5 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : 3
+const uniformVersion = (id, pulin, generic) => generic && /^(summer|generic-long|spring)(-half)?$/.test(id) ? 5 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : id.startsWith('yanxuan-long') ? 4 : 3
 
 async function finish(id, taskId, owner) {
   if (active.has(taskId)) return
@@ -381,7 +381,34 @@ function detectShirtChest(context, width, height, yellowShirt) {
   if (spanLeft < 0 || (spanRight - spanLeft) < width * 0.25) return null
   const xLeft = (xScanStart + spanLeft) / width
   const xRight = (xScanStart + spanRight) / width
-  return { center: (xLeft + xRight) / 2, span: xRight - xLeft, chestY: chestY / height }
+  const upperChestY = yStart + bestTop + Math.round(shirtH * 0.205)
+  let minTorsoSpan = Infinity, torsoCenter = (xLeft + xRight) / 2
+  for (const frac of [0.50, 0.54, 0.58, 0.62]) {
+    const wy = Math.min(height - 1, yStart + bestTop + Math.round(shirtH * frac))
+    const wData = context.getImageData(xScanStart, wy, xScanEnd - xScanStart, 1).data
+    let wLeft = -1, wRight = -1, wCur = -1, wGap = 0
+    for (let col = 0; col < xScanEnd - xScanStart; col++) {
+      const idx = col * 4
+      if (isShirtFabricPixel(wData[idx], wData[idx + 1], wData[idx + 2], wData[idx + 3], yellowShirt)) {
+        if (wCur === -1) wCur = col
+        wGap = 0
+        if (col - wCur > wRight - wLeft) { wLeft = wCur; wRight = col }
+      } else if (wCur !== -1) {
+        wGap++
+        if (wGap > 4) { wCur = -1; wGap = 0 }
+      }
+    }
+    if (wLeft >= 0 && (wRight - wLeft) >= width * 0.18) {
+      const spanRatio = (wRight - wLeft) / width
+      if (spanRatio < minTorsoSpan) {
+        minTorsoSpan = spanRatio
+        torsoCenter = ((xScanStart + wLeft) / width + (xScanStart + wRight) / width) / 2
+      }
+    }
+  }
+  const chestSpan = xRight - xLeft
+  const torsoSpan = minTorsoSpan < 0.36 ? minTorsoSpan : (Number.isFinite(minTorsoSpan) ? minTorsoSpan : chestSpan) * 0.64
+  return { center: (xLeft + xRight) / 2, span: chestSpan, chestY: chestY / height, upperChestY: upperChestY / height, torsoCenter, torsoSpan }
 }
 
 async function cropPortraitPhoto(url, half, poloLogo) {
@@ -420,9 +447,9 @@ async function cropPortraitPhoto(url, half, poloLogo) {
       : !half && poloLogo === yanxuanFullBadge.file
         ? [{
             ...yanxuanFullBadge,
-            x: chest ? chest.center + 0.19 * chest.span : yanxuanFullBadge.x,
-            y: chest ? chest.chestY : yanxuanFullBadge.y,
-            width: chest ? Math.min(0.092, Math.max(0.072, chest.span * 0.19)) : yanxuanFullBadge.width,
+            x: chest ? chest.torsoCenter + 0.28 * chest.torsoSpan : yanxuanFullBadge.x,
+            y: chest ? chest.upperChestY : yanxuanFullBadge.y,
+            width: chest ? Math.min(0.082, Math.max(0.060, chest.torsoSpan * 0.27)) : yanxuanFullBadge.width,
           }]
         : [{
             file: poloLogo,
