@@ -51,9 +51,9 @@ export function imageQualityForModel(model, quality) {
 export { imageCreditCost } from '../shared/modelCredits.js'
 
 export const IMAGE_MODEL_OPTIONS = [
-  { value: DEFAULT_IMAGE_MODEL, label: 'GPT Image 2.5' },
-  { value: VIBBIT_SUNBURST_MODEL, label: 'GPT Image 2.5 Sunburst' },
-  { value: 'gpt-image-2.6', label: 'GPT Image 2.6' },
+  { value: DEFAULT_IMAGE_MODEL, label: 'Image 2.5' },
+  { value: VIBBIT_SUNBURST_MODEL, label: 'Image 2.5 Sunburst' },
+  { value: 'gpt-image-2.6', label: 'Image 2.6' },
   { value: NANO_BANANA_3_MODEL, label: 'Nano Banana 3' },
 ]
 

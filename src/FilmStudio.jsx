@@ -270,8 +270,8 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
                     label="图片模型"
                     value={form.imageModel}
                     options={[
-                      { value: "gpt-image-2.5", label: "GPT Image 2.5" },
-                      { value: VIBBIT_FLARE_MODEL, label: "GPT Image 2.5 Flare (2K)" },
+                      { value: "gpt-image-2.5", label: "Image 2.5" },
+                      { value: VIBBIT_FLARE_MODEL, label: "Image 2.5 Flare (2K)" },
                       { value: "nano-banana-2.1", label: "Nano Banana 2.1" },
                     ]}
                     onChange={(imageModel) => setForm((current) => ({ ...current, imageModel, imageModelExplicit: true }))}
