@@ -23,6 +23,13 @@ const pulinStyles = [
   { ...seasons[2], name: '款式4' },
 ]
 const pulinHalfStyles = pulinStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
+const genericStyles = [
+  { ...seasons[0], name: '款式1' },
+  { id: 'generic-long', name: '款式2', clothes: '白色长袖衬衫，深色西裤，黑色皮鞋' },
+  { ...seasons[1], name: '款式3' },
+  { ...seasons[2], name: '款式4' },
+]
+const genericHalfStyles = genericStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
 function vankeExampleUrl(id, gender) {
   const file = gender === 'male' ? id.replace('vanke-', 'vanke-male-') : id
   return `/uniform-examples/${file}.webp`
@@ -49,7 +56,7 @@ function poloSeasons(uniform, half) {
       : `深海军蓝${name} POLO 衫，下摆自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子；搭配黑色直筒长裤、纯白运动鞋`,
   }))
 }
-const allSeasons = [...pulinStyles, ...pulinHalfStyles, ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
+const allSeasons = [...pulinStyles, ...pulinHalfStyles, genericStyles[1], genericHalfStyles[1], ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
 const initial = { portrait: '', uniformBusiness: '', uniformColor: '', gender: '', framing: 'full', cards: {}, wardrobeHistory: [], selectedWardrobe: [], mode: 'multiple', people: [], selected: '', title: '业绩战报', subtitle: '', data: '', report: '', region: '', performance: '', team: '', perPerson: '', inventory: '', rentals: '', newHomes: '' }
 function wardrobePhotos(draft) {
   const photos = [...(draft.wardrobeHistory || [])];
@@ -156,7 +163,7 @@ export async function resumePulinReportTasks(taskId) {
   const current = taskStates.get(owner)
   window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: (current.reportStatus === 'running' || Object.values(current.cards || {}).some(card => card.status === 'running')) ? 'running' : 'idle' } }))
 }
-const uniformVersion = (id, pulin, generic) => generic && /^(summer|spring)(-half)?$/.test(id) ? 4 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : 3
+const uniformVersion = (id, pulin, generic) => generic && /^(summer|generic-long|spring)(-half)?$/.test(id) ? 5 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : 3
 
 async function finish(id, taskId, owner) {
   if (active.has(taskId)) return
@@ -202,22 +209,25 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
     images.push(await fileToDataUrl(await response.blob()))
   }
   const accessory = isVanke
-    ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，戴黑色发网及黄绿色头花，正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
+    ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，严格复现第二张参考图头顶的黑色网状发网及紧贴发髻两侧的黄绿色黑边缎带发饰（发饰样式必须与第二张图完全一致，禁止画成大蝴蝶结或带花瓣的植物花朵），正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
     : polo
     ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
     : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
-    ? '使用女款制服。领口只佩戴第二张参考图样式的明亮鲜艳暖金黄色（饱和度高、色泽鲜亮的姜黄偏金色，带细微织纹，不要暗淡灰褐或发白卡其色）领花：整体尺寸饱满偏大一些，织带更宽阔、两片交叠向下的尖角舒展垂坠至胸前上方（穿西装时自然填满领口 V 区），第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。圆徽保持小巧、不放大圆徽，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
+    ? '使用女款制服。领口只佩戴第二张参考图样式的柔和浅橙色（与朴邻浅橙色领带一致的温和亮浅橙色，带细微织纹，不要刺眼荧光橙、偏黄卡其色或暗淡灰褐）领花：尺寸适中偏小巧精致（不显宽大夸张），两片交叠向下的尖角自然垂坠在领口下方（穿西装外套时领花位于西装领口内侧，两侧边缘被西装翻领自然遮住一部分，禁止压在西装翻领外面），第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。圆徽保持小巧、不放大圆徽，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
     : maleUniformAccessory(season.id)
   const femaleSpring = female && (season.id === 'spring' || season.id === 'spring-half')
   const clothingColor = colorId === 'gray' ? '中灰' : '黑'
-  const shirtOnly = season.id.startsWith('summer')
-  const genericJacket = shirtOnly
+  const shortShirtOnly = season.id.startsWith('summer')
+  const longShirtOnly = season.id.startsWith('generic-long')
+  const genericJacket = shortShirtOnly
     ? '款式1，上身最外层只能是短袖衬衫。衬衫袖口、肩部和胸前完整可见。禁止穿西装外套、马甲、开衫、大衣或其他外搭。'
-    : `款式2，必须在长袖衬衫外穿${clothingColor}色西装外套，清楚显示西装翻领、外套肩线及袖子。`
+    : longShirtOnly
+      ? '款式2，上身最外层只能是长袖衬衫，单穿长袖衬衫，不搭配外套。衬衫长袖、袖口、肩部和胸前完整可见。禁止穿西装外套、马甲、开衫、大衣或其他外搭。'
+      : `款式3，必须在长袖衬衫外穿${clothingColor}色西装外套，清楚显示西装翻领、外套肩线及袖子。`
   const clothes = generic
     ? `${genericJacket}${colorId === 'black' ? '白色' : '浅蓝色'}衬衫，${clothingColor}色西裤，黑色皮鞋`
     : femaleSpring ? '黑色合身西装外套，内搭白色长袖衬衫，黑色西裤和黑色皮鞋。' : season.clothes
-  const vankeFullFraming = '保持人物体型和自然腿长，镜头比示意图稍拉远。完整保留头顶到鞋底，人物高度约占画面高度的 88%，头顶及鞋底各留约 6% 的背景，人物居中。禁止拉长躯干或腿部。'
+  const vankeFullFraming = '保持人物真实自然的约7头身比例和自然腿长，禁止头小腿长或拉长躯干腿部，镜头比示意图稍拉远。完整保留头顶到鞋底，人物高度约占画面高度的 86%，头顶及鞋底各留约 7% 的背景，人物居中。'
   const framing = season.half
     ? '5:7 竖版半身职业照。镜头拉远，完整拍到头顶、发髻、双肩、胸部和腹部，画面下缘落在腹部，不出现裤腿。以最终裁切后为准，最高发丝或发饰与画面上缘之间留出约 8% 画高的背景，两侧肩部也留出裁切余量。禁止头贴边、裁掉头发或拍成大头特写，领口配饰完整可见。参考图的取景和人物大小如与此规则冲突，以此规则为准。'
     : isVanke
@@ -413,10 +423,10 @@ async function makeReport() {
       const collarResponse = await fetch('/pulin-collar-reference.png')
       if (!collarResponse.ok) throw new Error('领花规范参考图加载失败，请重试')
       const collarReference = await fileToDataUrl(await collarResponse.blob())
-      const teamPrompt = `只生成一组真人摄影风格团队人物抠图。参考图共有 ${compressedSources.length} 张，每张参考板编号对应一个不同的人；同一板中的原图和放大细节是同一个人，不能算成两个人。人物按编号从后排左至右、再前排左至右排列，面部必须严格对应同编号原图，不得平均五官、套用同一张脸或以相似人物替代。画面必须恰好出现 ${compressedSources.length} 人，每人仅出现一次，禁止新增人物或复制人物。逐一保持每人的五官、年龄、肤色、发型与身份特征，不要美化或替换面貌。穿深色正式西装、白色衬衫。最后一张是领花规范参考图，不是人物，不计入人数。女性领口必须使用该参考图的金棕色领花：顶部圆形扣饰、两片交叠向下的尖角，尺寸适中、对称贴合领口，禁止长领带、横向蝴蝶结、丝巾和任意飘带。人物参考图只用于还原面貌身份，不作为服装配饰依据。服装与配饰统一按朴邻品牌BI执行，不按长短发判断性别。男性使用行政领带，外套扣好，领带下半段和尖端必须被前襟遮住。部分站立、部分坐在简洁的黑色椅子上，人物完整，从头到鞋无遮挡，构图紧凑，边缘留白。背景必须是纯色 #00ff00 绿色，无渐变、无阴影、无舞台、无文字、无装饰，不能穿绿色。`
+      const teamPrompt = `只生成一组真人摄影风格团队人物抠图。参考图共有 ${compressedSources.length} 张，每张参考板编号对应一个不同的人；同一板中的原图和放大细节是同一个人，不能算成两个人。人物按编号从后排左至右、再前排左至右排列，面部必须严格对应同编号原图，不得平均五官、套用同一张脸或以相似人物替代。画面必须恰好出现 ${compressedSources.length} 人，每人仅出现一次，禁止新增人物或复制人物。逐一保持每人的五官、年龄、肤色、发型与身份特征，不要美化或替换面貌。穿深色正式西装、白色衬衫。最后一张是领花规范参考图，不是人物，不计入人数。女性领口必须使用该参考图的橙色领花：顶部圆形扣饰、两片交叠向下的尖角，尺寸适中、对称贴合领口，禁止长领带、横向蝴蝶结、丝巾和任意飘带。人物参考图只用于还原面貌身份，不作为服装配饰依据。服装与配饰统一按朴邻品牌BI执行，不按长短发判断性别。男性使用橙色行政领带，外套扣好，领带下半段和尖端必须被前襟遮住。部分站立、部分坐在简洁的黑色椅子上，人物完整，从头到鞋无遮挡，构图紧凑，边缘留白。背景必须是纯色 #00ff00 绿色，无渐变、无阴影、无舞台、无文字、无装饰，不能穿绿色。`
       const result = await createConversationImageTask({
         prompt: draft.mode === 'single'
-          ? '参考第二张人物照片生成同一人的春秋着装全身形象，保持面貌身份，白色衬衫和深色合身西装，人物照片仅用于保持面貌身份，不沿用原照片服装配饰，统一按朴邻品牌BI穿着；男性金色行政领带下半段收于扣好的西装内，女性领花必须参照最后一张领花规范图的顶部圆扣和两片交叠下垂尖角，禁止长领带、横向蝴蝶结或丝巾，不按头发长短判断性别。背景简洁，不添加文字。'
+          ? '参考第二张人物照片生成同一人的春秋着装全身形象，保持面貌身份，白色衬衫和深色合身西装，人物照片仅用于保持面貌身份，不沿用原照片服装配饰，统一按朴邻品牌BI穿着；男性橙色行政领带下半段收于扣好的西装内，女性领花必须参照最后一张领花规范图的顶部圆扣和两片交叠下垂尖角，禁止长领带、横向蝴蝶结或丝巾，不按头发长短判断性别。背景简洁，不添加文字。'
           : teamPrompt,
         images: draft.mode === 'single' ? [background, ...compressedSources, collarReference] : [...compressedSources, collarReference],
         model: UNIFORM_IMAGE_MODEL, resolution: draft.mode === 'multiple' ? '2k' : '1k', quality: 'high',
@@ -846,7 +856,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   const selectedPolo = poloUniforms.find(uniform => uniform.business === composer.uniformBusiness)
   const availableSeasons = selectedPolo
     ? poloSeasons(selectedPolo, false)
-    : composer.uniformBusiness === 'generic' ? seasons : pulinStyles
+    : composer.uniformBusiness === 'generic' ? genericStyles : pulinStyles
   const visibleSeasons = availableSeasons.filter(({ id }) => id !== 'winter' && id !== 'winter-half')
   const showGender = composer.uniformBusiness === 'pulin' || selectedPolo?.prefix === 'vanke'
   const showColor = composer.uniformBusiness === 'generic'
@@ -965,7 +975,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                 <article>
                   <h3>{styleName}</h3>
                   <div className="pr-image">
-                    {maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'}/>}
+                    {maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-6' : 'untucked-2'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'}/>}
                   </div>
                   {(maleExample || showExample) && <small className="pr-example-label">示意图</small>}
                 </article>
@@ -1113,7 +1123,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
   const half = !portraitOnly && view.framing === 'half'
   const availableSeasons = selectedPolo
     ? poloSeasons(selectedPolo, half)
-    : view.uniformBusiness === 'generic' ? (half ? halfSeasons : seasons) : (half ? pulinHalfStyles : pulinStyles)
+    : view.uniformBusiness === 'generic' ? (half ? genericHalfStyles : genericStyles) : (half ? pulinHalfStyles : pulinStyles)
   const visibleSeasons = portraitOnly ? availableSeasons.filter(({ id }) => id !== 'winter' && id !== 'winter-half') : availableSeasons
   const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
   const showGender = !portraitOnly || view.uniformBusiness === 'pulin' || selectedPolo?.prefix === 'vanke'
@@ -1200,7 +1210,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-5' : 'untucked'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=${exampleVariant === 'pulin-female' && !season.half ? 9 : 8}`} alt={title + '示意图'} />}
+              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-6' : 'untucked-2'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
           </div>
           {(maleExample || (showExample)) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
