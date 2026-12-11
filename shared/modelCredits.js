@@ -1,5 +1,7 @@
 import { canonicalImageModel } from './vibbitImageModels.js'
 
+export const DEFAULT_DAILY_CREDITS = 30
+
 const GRS_CREDITS_PER_POINT = 600
 const imageRates = new Map([
   ['gpt-image-2-vip', 2600],

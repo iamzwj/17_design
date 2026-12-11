@@ -1,3 +1,4 @@
+import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
@@ -8,7 +9,6 @@ const EMAIL_PATTERN = /^[^\s@]+@onewo\.com$/i
 const CODE_TTL = 10 * 60 * 1000
 const SHORT_SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBER_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
-const DEFAULT_CREDITS = 100
 const ADMIN_EMAIL = 'zhangwj159@onewo.com'
 // This account is seeded once so it can log in without the registration flow.
 // Store only a slow password hash here; a user-selected password is never reset on restart.
@@ -32,7 +32,7 @@ export const REGISTRATION_WHITELIST = new Set([
 ])
 
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase() }
-function dailyCreditLimit(email) { return DAILY_CREDIT_OVERRIDES.get(normalizeEmail(email)) || DEFAULT_CREDITS }
+function dailyCreditLimit(email) { return DAILY_CREDIT_OVERRIDES.get(normalizeEmail(email)) || DEFAULT_DAILY_CREDITS }
 function currentCreditDay() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 }
@@ -79,7 +79,11 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   for (const user of store.users) {
     const limit = dailyCreditLimit(user.email)
     if (!Number.isInteger(user.credits) || user.credits < 0 || user.creditsUpdatedOn !== currentCreditDay() || user.creditLimit !== limit) {
-      user.credits = limit
+      // Carry today's spending forward when an existing account's quota changes.
+      const validDayBalance = user.creditsUpdatedOn === currentCreditDay() &&
+        Number.isInteger(user.credits) && user.credits >= 0 && Number.isInteger(user.creditLimit)
+      const spentToday = validDayBalance ? Math.max(0, user.creditLimit - user.credits) : 0
+      user.credits = Math.max(0, limit - spentToday)
       user.creditsUpdatedOn = currentCreditDay()
       user.creditLimit = limit
       storeChanged = true
