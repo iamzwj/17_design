@@ -461,6 +461,17 @@
   background: rgba(145, 145, 145, .05);
 }
 
+.pr-composer-card.pr-composer-card-has-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.pr-composer-controls {
+  min-width: 0;
+}
+
 .pulin-report.pr-uniform-workspace .pr-composer-card .pr-portrait-row {
   margin: 0;
   padding: 0;
@@ -479,33 +490,32 @@
 }
 
 .pr-example-strip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--dp-rule);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-left: 18px;
+  border-left: 1px solid var(--dp-rule);
 }
 
 .pr-example-strip-title {
-  flex: none;
   color: var(--dp-secondary);
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .pr-example-strip-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .pr-example-card {
   display: grid;
   gap: 4px;
-  width: 72px;
+  width: 56px;
   justify-items: center;
 }
 
@@ -515,7 +525,7 @@
   max-height: none;
   aspect-ratio: 9 / 16;
   border: 1px solid var(--dp-rule);
-  border-radius: 8px;
+  border-radius: 7px;
   background: rgba(140, 140, 140, .1);
   overflow: hidden;
 }
@@ -544,6 +554,20 @@
   line-height: 1.2;
 }
 
+@media (max-width: 780px) {
+  .pr-composer-card.pr-composer-card-has-demo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .pr-example-strip {
+    justify-items: start;
+    padding-left: 0;
+    border-left: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--dp-rule);
+  }
+}
+
 @media (max-width: 600px) {
   .pr-task-card {
     padding: 12px;
@@ -551,12 +575,10 @@
   .pr-composer-card {
     padding: 12px;
   }
-  .pr-example-strip {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+  .pr-example-strip-list {
+    flex-wrap: wrap;
   }
   .pr-example-card {
-    width: 64px;
+    width: 60px;
   }
 }
