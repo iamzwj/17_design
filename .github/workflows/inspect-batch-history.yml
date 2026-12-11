@@ -31,4 +31,20 @@ jobs:
               print('records',len(task),'account',len(own),'types',dict(collections.Counter((str(t.get('surface'))+':'+str(t.get('status'))) for t in own)),'last',max([t.get('createdAt','') for t in own],default=''))
           print('asset count',sum(1 for p in (root/'waterfall-assets').iterdir() if p.is_file()))
           print('matching backups',[(p.name,p.stat().st_size) for p in root.glob('**/waterfall-tasks.json*') if p.is_file()][:25])
+          import os,sqlite3
+          for base in ['/home/ubuntu','/var/backups','/mnt','/opt','/tmp']:
+              for current,dirs,files in os.walk(base):
+                  depth=len(pathlib.Path(current).parts)-len(pathlib.Path(base).parts)
+                  dirs[:]=[n for n in dirs if n not in {'node_modules','.git','.npm','.cache','waterfall-assets','dist','films','video-assets'} and depth<5]
+                  for name in files:
+                      p=pathlib.Path(current)/name
+                      if ('waterfall-task' in name or re.search(r'(?:17design|dgen|waterfall).*(?:backup|snapshot|tar|zip)',name,re.I)) and p != root/'waterfall-tasks.json':
+                          print('backup candidate',str(p),p.stat().st_size)
+          saved={t['id'] for t in json.loads((root/'waterfall-tasks.json').read_text())}
+          for db in root.glob('**/knowledge.sqlite'):
+              con=sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)
+              traces=[json.loads(row[0]) for row in con.execute("SELECT json FROM traces WHERE json_extract(json,'$.userId')=? AND json_extract(json,'$.tool')='image'",(owner,))]
+              assets=root/'waterfall-assets'
+              candidates=[t for t in traces if t.get('taskId') and t['taskId'] not in saved and any(assets.glob(t['taskId']+'-[0-9].*'))]
+              print('account image traces',len(traces),'missing from index with assets',len(candidates),'surfaces',dict(collections.Counter(str(t.get('surface')) for t in candidates)))
           PYREMOTE
