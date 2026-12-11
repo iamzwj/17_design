@@ -17,36 +17,36 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 <<'REMOTE'
-            set -e
-            node --input-type=module <<'PUBLISH'
-            import fs from 'node:fs'
-            import assert from 'node:assert/strict'
-            import { randomUUID } from 'node:crypto'
-            const file = '/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json'
-            const existing = JSON.parse(fs.readFileSync(file,'utf8'))
-            assert.equal(existing.id,'2026-12-11')
-            assert.ok(existing.shareId)
-            const editorial = JSON.parse(Buffer.from('eyJzdW1tYXJ5Ijoi5pys5pyf5LiK57q/5LqR5py156ev5YiG5YWR5o2iIEQtR2VuIOenr+WIhu+8jOiwg+aVtOaJo+WIhumhuuW6j+WSjOeUn+aIkOiuoei0ueWxleekuu+8jOWQjOaXtuabtOaWsOa0u+WKqOetluWIkuOAgeefpeivhuW6k+S4juW3peijheeFp+WItuS9nOOAgiIsInNlY3Rpb25zIjpbeyJ0aXRsZSI6Iuenr+WIhuWFkeaNouS4jua2iOiAlyIsImVuZ2xpc2giOiJDUkVESVRTIiwiaXRlbXMiOlt7InRpdGxlIjoi5LqR5py156ev5YiG5YWR5o2iIEQtR2VuIOenr+WIhiIsInBvaW50cyI6WyLnlKjmiLflj6/ku47otKblj7foj5zljZXmiJbnp6/liIblv6vmjbflhaXlj6Pov5vlhaXvvIzovpPlhaXlhYXlgLzljaHljaHlr4bvvIzmn6Xor6LpnaLpop3lubbnoa7orqTlhZHmjaLjgII1MCDkupHmnLXnp6/liIblj6/lhZHmjaIgMTAwIEQtR2VuIOenr+WIhu+8jOWIsOi0puenr+WIhuawuOS5heacieaViOOAguW3suWFkeaNouWNoeWvhuS4jeiDvemHjeWkjeS9v+eUqO+8jOehruiupOWFkeaNouWQjuS4jeWPr+aSpOmUgOOAgiIsIuWNoeWvhueuoeeQhuaUr+aMgSBFeGNlbCDlr7zlhaXjgIHmn6XnnIvlhZHmjaLnirbmgIHlkozlr7zlh7rlhZHmjaLorrDlvZXvvIzorrDlvZXljIXlkKvlhZHmjaLotKblj7fkuI7ml7bpl7TjgIIiXX0seyJ0aXRsZSI6Iuavj+aXpei1oOmAgeenr+WIhuS8mOWFiOaKteaJoyIsInBvaW50cyI6WyLnlJ/miJDml7blhYjmiaPmr4/ml6XotaDpgIHnp6/liIbvvIzkuI3otrPpg6jliIbmiY3miaPmsLjkuYXnp6/liIbjgILlm77niYflkozop4bpopHmjInnm7jlupTmqKHlnovop4TliJnorqHotLnvvIzmj5DkuqTliY3lj6/mn6XnnIvpooTorqHmtojogJfjgIIiXX1dfSx7InRpdGxlIjoi5rS75Yqo562W5YiS5LiO55+l6K+G5bqTIiwiZW5nbGlzaCI6IkFDVElWSVRZIFBMQU5OSU5HIiwiaXRlbXMiOlt7InRpdGxlIjoi5a6M5ZaE6JCl6ZSA6LWE5paZ5Y+s5ZueIiwicG9pbnRzIjpbIua0u+WKqOetluWIkuihpeWFheaYpeWto+i4j+mdkuOAgeaZuuiDveeEleaWsOWSjOekvuWVhuWQiOS9nOetieWPrOWbnuinhOWIme+8jOajgOe0ouaXtui/h+a7pOaYjuaYvuWto+iKguWGsueqgeeahOi1hOaWmeOAgiIsIuiQpemUgOefpeivhuW6k+aUtuW9leS+v+awkeacjeWKoeaXpeOAgeWBpeW6t+ekvuWMuui/juaWsOWto+WSjOS4muS4u+S4u+eQhuS6uuebuOWFs+i1hOaWme+8jOaMieiQpemUgOmDqOWSjOW5uOemj+ekvueahOadg+mZkOaPkOS+m+OAgiJdfSx7InRpdGxlIjoi5LuO5pa55qGI55Sf5oiQIEhUTUwiLCJwb2ludHMiOlsi5rS75Yqo562W5YiS5ZKM562W55Wl5Zue562U5Y+v55u05o6l55Sf5oiQ5p2C5b+X6aOOIEhUTUzvvIzlr7zlh7rmsr/nlKjmlofmoaPmoIfpopjjgILotYTmlpnlgJ/pibTkuI7pgILnlKjmgKfor7TmmI7kuI3lho3ljaDnlKjmraPlvI/mlrnmoYjnmoTlvIDnr4fnq6DoioLjgIIiXX1dfSx7InRpdGxlIjoi5bel6KOF54Wn5Yi25L2cIiwiZW5nbGlzaCI6IlVOSUZPUk0gUEhPVE9TIiwiaXRlbXMiOlt7InRpdGxlIjoi5Lia5Yqh6YCJ5oup5LiO56S65L6LIiwicG9pbnRzIjpbIuWIneWni+eKtuaAgeaYvuekuumAieS4muWKoeaPkOekuu+8jOmAieaLqeS4muWKoeWQjuWxleekuuWvueW6lOagt+W8j+OAguS4h+enkeeJqeS4muWwj+m7hOihq+aUr+aMgeeUt+Wls+mAieaLqeW5tum7mOiupOWls+asvu+8jOeUt+asvuS4jeS9qeaItOWktOiKseOAguactOmCu+ihpeWFhemVv+iiluW3peijheeFp+ekuuS+i+OAgiJdfSx7InRpdGxlIjoi5Y+W5pmv5ZKM6IO45qCHIiwicG9pbnRzIjpbIuWNiui6q+eFp+imgeaxguS/neeVmeWktOmhtueVmeeZveOAgueglOmAieWutuOAgeS4h+eJqeS6keWSjOS4h+enkeeJqeS4mueahOWQjui0tOiDuOagh+WcqOWQiOaIkOWJjeajgOafpeimhuebluWMuuWfn+eahOiho+aWmeminOiJsu+8jOajgOafpeWksei0peaXtuaPkOekuumHjeivleOAgiJdfV19LHsidGl0bGUiOiLnlJ/lm77kuI7nlYzpnaIiLCJlbmdsaXNoIjoiSU1BR0UgV09SS1NQQUNFIiwiaXRlbXMiOlt7InRpdGxlIjoi5qih5Z6L6YCJ5oup5LiO6Ieq5a6a5LmJ5bC65a+4IiwicG9pbnRzIjpbIuWvueivneWSjOaJuemHj+eUn+WbvuaPkOS+myBHUFQgSW1hZ2UgMi4144CBR1BUIEltYWdlIDIuNSBTdW5idXJzdOOAgUdQVCBJbWFnZSAyLjYg5ZKMIE5hbm8gQmFuYW5hIDPjgILnroDljJboh6rlrprkuYnlrr3pq5jovpPlhaXjgIIiXX0seyJ0aXRsZSI6Iui6q+S7veS4u+mimOS4juWvueivneWFpeWPoyIsInBvaW50cyI6WyLouqvku73kuLvpopjkvb/nlKjlr7nlupTlk4HniYzoibLvvIzotKblj7foj5zljZXnmoTpgInkuK3moIforrDpmo/lvZPliY3kuLvpopjlkIzmraXjgILmlrDogYrlpKnmj5DkvpsgSFRNTCDmvJTnpLrmlofnqL/jgIHlk4HniYznpL7ljLrokKXplIDmlrnmoYjlkozlm77niYfovazlj6/nvJbovpEgUFBUIOW/q+aNt+WFpeWPo+OAgiJdfV19XX0K','base64').toString())
-            const report = {...existing, ...editorial, correctionRevision:1, correctedAt:new Date().toISOString(), reviewMethod:'editorial-source-check'}
-            delete report.html
-            const temp = file + '.' + randomUUID()
-            fs.writeFileSync(temp, JSON.stringify(report), {mode:0o600})
-            fs.renameSync(temp,file)
-            PUBLISH
-            node --input-type=module <<'VERIFY'
-            import fs from 'node:fs'
-            import assert from 'node:assert/strict'
-            const report = JSON.parse(fs.readFileSync('/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json','utf8'))
-            assert.equal(report.id,'2026-12-11')
-            assert.ok(report.correctedAt && report.sections?.length)
-            const health = await fetch('https://17design.fun/api/health')
-            assert.equal(health.status,200)
-            const result = await fetch('https://17design.fun/api/weekly-reports/' + report.shareId)
-            assert.equal(result.status,200)
-            const html = await result.text()
-            assert.match(html,/云朵积分兑换 D-Gen 积分/)
-            assert.match(html,/每日赠送积分优先抵扣/)
-            assert.doesNotMatch(html,/朴邻战报|云(?:朵)?卡/)
-            console.log(JSON.stringify({id:report.id,correctedAt:report.correctedAt,sections:report.sections.length,https:health.status,report:result.status}))
-            VERIFY
+          set -e
+          node --input-type=module <<'PUBLISH'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          import { randomUUID } from 'node:crypto'
+          const file = '/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json'
+          const existing = JSON.parse(fs.readFileSync(file,'utf8'))
+          assert.equal(existing.id,'2026-12-11')
+          assert.ok(existing.shareId)
+          const editorial = JSON.parse(Buffer.from('eyJzdW1tYXJ5Ijoi5pys5pyf5LiK57q/5LqR5py156ev5YiG5YWR5o2iIEQtR2VuIOenr+WIhu+8jOiwg+aVtOaJo+WIhumhuuW6j+WSjOeUn+aIkOiuoei0ueWxleekuu+8jOWQjOaXtuabtOaWsOa0u+WKqOetluWIkuOAgeefpeivhuW6k+S4juW3peijheeFp+WItuS9nOOAgiIsInNlY3Rpb25zIjpbeyJ0aXRsZSI6Iuenr+WIhuWFkeaNouS4jua2iOiAlyIsImVuZ2xpc2giOiJDUkVESVRTIiwiaXRlbXMiOlt7InRpdGxlIjoi5LqR5py156ev5YiG5YWR5o2iIEQtR2VuIOenr+WIhiIsInBvaW50cyI6WyLnlKjmiLflj6/ku47otKblj7foj5zljZXmiJbnp6/liIblv6vmjbflhaXlj6Pov5vlhaXvvIzovpPlhaXlhYXlgLzljaHljaHlr4bvvIzmn6Xor6LpnaLpop3lubbnoa7orqTlhZHmjaLjgII1MCDkupHmnLXnp6/liIblj6/lhZHmjaIgMTAwIEQtR2VuIOenr+WIhu+8jOWIsOi0puenr+WIhuawuOS5heacieaViOOAguW3suWFkeaNouWNoeWvhuS4jeiDvemHjeWkjeS9v+eUqO+8jOehruiupOWFkeaNouWQjuS4jeWPr+aSpOmUgOOAgiIsIuWNoeWvhueuoeeQhuaUr+aMgSBFeGNlbCDlr7zlhaXjgIHmn6XnnIvlhZHmjaLnirbmgIHlkozlr7zlh7rlhZHmjaLorrDlvZXvvIzorrDlvZXljIXlkKvlhZHmjaLotKblj7fkuI7ml7bpl7TjgIIiXX0seyJ0aXRsZSI6Iuavj+aXpei1oOmAgeenr+WIhuS8mOWFiOaKteaJoyIsInBvaW50cyI6WyLnlJ/miJDml7blhYjmiaPmr4/ml6XotaDpgIHnp6/liIbvvIzkuI3otrPpg6jliIbmiY3miaPmsLjkuYXnp6/liIbjgILlm77niYflkozop4bpopHmjInnm7jlupTmqKHlnovop4TliJnorqHotLnvvIzmj5DkuqTliY3lj6/mn6XnnIvpooTorqHmtojogJfjgIIiXX1dfSx7InRpdGxlIjoi5rS75Yqo562W5YiS5LiO55+l6K+G5bqTIiwiZW5nbGlzaCI6IkFDVElWSVRZIFBMQU5OSU5HIiwiaXRlbXMiOlt7InRpdGxlIjoi5a6M5ZaE6JCl6ZSA6LWE5paZ5Y+s5ZueIiwicG9pbnRzIjpbIua0u+WKqOetluWIkuihpeWFheaYpeWto+i4j+mdkuOAgeaZuuiDveeEleaWsOWSjOekvuWVhuWQiOS9nOetieWPrOWbnuinhOWIme+8jOajgOe0ouaXtui/h+a7pOaYjuaYvuWto+iKguWGsueqgeeahOi1hOaWmeOAgiIsIuiQpemUgOefpeivhuW6k+aUtuW9leS+v+awkeacjeWKoeaXpeOAgeWBpeW6t+ekvuWMuui/juaWsOWto+WSjOS4muS4u+S4u+eQhuS6uuebuOWFs+i1hOaWme+8jOaMieiQpemUgOmDqOWSjOW5uOemj+ekvueahOadg+mZkOaPkOS+m+OAgiJdfSx7InRpdGxlIjoi5LuO5pa55qGI55Sf5oiQIEhUTUwiLCJwb2ludHMiOlsi5rS75Yqo562W5YiS5ZKM562W55Wl5Zue562U5Y+v55u05o6l55Sf5oiQ5p2C5b+X6aOOIEhUTUzvvIzlr7zlh7rmsr/nlKjmlofmoaPmoIfpopjjgILotYTmlpnlgJ/pibTkuI7pgILnlKjmgKfor7TmmI7kuI3lho3ljaDnlKjmraPlvI/mlrnmoYjnmoTlvIDnr4fnq6DoioLjgIIiXX1dfSx7InRpdGxlIjoi5bel6KOF54Wn5Yi25L2cIiwiZW5nbGlzaCI6IlVOSUZPUk0gUEhPVE9TIiwiaXRlbXMiOlt7InRpdGxlIjoi5Lia5Yqh6YCJ5oup5LiO56S65L6LIiwicG9pbnRzIjpbIuWIneWni+eKtuaAgeaYvuekuumAieS4muWKoeaPkOekuu+8jOmAieaLqeS4muWKoeWQjuWxleekuuWvueW6lOagt+W8j+OAguS4h+enkeeJqeS4muWwj+m7hOihq+aUr+aMgeeUt+Wls+mAieaLqeW5tum7mOiupOWls+asvu+8jOeUt+asvuS4jeS9qeaItOWktOiKseOAguactOmCu+ihpeWFhemVv+iiluW3peijheeFp+ekuuS+i+OAgiJdfSx7InRpdGxlIjoi5Y+W5pmv5ZKM6IO45qCHIiwicG9pbnRzIjpbIuWNiui6q+eFp+imgeaxguS/neeVmeWktOmhtueVmeeZveOAgueglOmAieWutuOAgeS4h+eJqeS6keWSjOS4h+enkeeJqeS4mueahOWQjui0tOiDuOagh+WcqOWQiOaIkOWJjeajgOafpeimhuebluWMuuWfn+eahOiho+aWmeminOiJsu+8jOajgOafpeWksei0peaXtuaPkOekuumHjeivleOAgiJdfV19LHsidGl0bGUiOiLnlJ/lm77kuI7nlYzpnaIiLCJlbmdsaXNoIjoiSU1BR0UgV09SS1NQQUNFIiwiaXRlbXMiOlt7InRpdGxlIjoi5qih5Z6L6YCJ5oup5LiO6Ieq5a6a5LmJ5bC65a+4IiwicG9pbnRzIjpbIuWvueivneWSjOaJuemHj+eUn+WbvuaPkOS+myBHUFQgSW1hZ2UgMi4144CBR1BUIEltYWdlIDIuNSBTdW5idXJzdOOAgUdQVCBJbWFnZSAyLjYg5ZKMIE5hbm8gQmFuYW5hIDPjgILnroDljJboh6rlrprkuYnlrr3pq5jovpPlhaXjgIIiXX0seyJ0aXRsZSI6Iui6q+S7veS4u+mimOS4juWvueivneWFpeWPoyIsInBvaW50cyI6WyLouqvku73kuLvpopjkvb/nlKjlr7nlupTlk4HniYzoibLvvIzotKblj7foj5zljZXnmoTpgInkuK3moIforrDpmo/lvZPliY3kuLvpopjlkIzmraXjgILmlrDogYrlpKnmj5DkvpsgSFRNTCDmvJTnpLrmlofnqL/jgIHlk4HniYznpL7ljLrokKXplIDmlrnmoYjlkozlm77niYfovazlj6/nvJbovpEgUFBUIOW/q+aNt+WFpeWPo+OAgiJdfV19XX0K','base64').toString())
+          const report = {...existing, ...editorial, correctionRevision:1, correctedAt:new Date().toISOString(), reviewMethod:'editorial-source-check'}
+          delete report.html
+          const temp = file + '.' + randomUUID()
+          fs.writeFileSync(temp, JSON.stringify(report), {mode:0o600})
+          fs.renameSync(temp,file)
+          PUBLISH
+          node --input-type=module <<'VERIFY'
+          import fs from 'node:fs'
+          import assert from 'node:assert/strict'
+          const report = JSON.parse(fs.readFileSync('/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json','utf8'))
+          assert.equal(report.id,'2026-12-11')
+          assert.ok(report.correctedAt && report.sections?.length)
+          const health = await fetch('https://17design.fun/api/health')
+          assert.equal(health.status,200)
+          const result = await fetch('https://17design.fun/api/weekly-reports/' + report.shareId)
+          assert.equal(result.status,200)
+          const html = await result.text()
+          assert.match(html,/云朵积分兑换 D-Gen 积分/)
+          assert.match(html,/每日赠送积分优先抵扣/)
+          assert.doesNotMatch(html,/朴邻战报|云(?:朵)?卡/)
+          console.log(JSON.stringify({id:report.id,correctedAt:report.correctedAt,sections:report.sections.length,https:health.status,report:result.status}))
+          VERIFY
           REMOTE
