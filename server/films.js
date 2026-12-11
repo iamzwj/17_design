@@ -1,5 +1,5 @@
 import { filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
-import { VIBBIT_FLARE_MODEL } from '../shared/vibbitImageModels.js';
+import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
 import { filmNarrativePreset } from '../shared/filmNarrativePresets.js';
 import { filmReviewFingerprint } from '../shared/filmReviewWarnings.js';
 import { IP_ASSETS } from "../shared/materialCatalog.js";
@@ -108,15 +108,15 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     if (!String(b.story || "").trim() || String(b.story).length > 12000)
       return res.status(400).json({ error: "请填写故事，最多12000字" });
     if (
-      !["gpt-image-2.5", "nano-banana-2.1", VIBBIT_FLARE_MODEL].includes(b.imageModel) ||
+      !["gpt-image-2.5", NANO_BANANA_3_MODEL].includes(b.imageModel) ||
       !filmVideoResolutions(b.videoModel).length ||
       (b.videoResolution != null && !filmVideoResolutions(b.videoModel).includes(b.videoResolution)) ||
       !["16:9", "9:16"].includes(b.ratio) ||
-      (b.duration != null && (!Number.isInteger(Number(b.duration)) || Number(b.duration) < 15 || Number(b.duration) > 120))
+      (b.duration != null && (!Number.isInteger(Number(b.duration)) || Number(b.duration) < 15 || Number(b.duration) > 60))
     )
       return res.status(400).json({ error: "制作参数无效" });
-    if (req.user.email?.toLowerCase() !== "zhangwj159@onewo.com" && b.videoModel !== "minimax-h3")
-      return res.status(403).json({ error: "普通用户一键成片仅支持 MiniMax H3" });
+    if (b.videoModel !== "minimax-h3")
+      return res.status(403).json({ error: "一键成片仅支持 MiniMax H3" });
     const requestId = /^[a-f0-9-]{36}$/.test(b.requestId || "")
       ? b.requestId
       : randomUUID();
@@ -147,9 +147,9 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     if (existing) return existing.userId === req.user.id ? res.json({ project: existing }) : res.sendStatus(409);
     const day = timestamp => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(timestamp);
     const todayCount = fs.readdirSync(root).map(read).filter(project => project?.userId === req.user.id && day(project.createdAt) === day(Date.now())).length;
-    if (todayCount >= 5) return res.status(429).json({ error: "一键成片每天最多创建 5 条" });
+    if (todayCount >= 2) return res.status(429).json({ error: "一键成片每天最多创建 2 条" });
     const p = {
-      maxDuration: 120,
+      maxDuration: 60,
       context: narrative ? { ...context, narrative } : context,
       schemaVersion: 2,
       id: requestId,
@@ -273,7 +273,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     if(type==='timeline') {
       const tl=body.timeline;
       if(!tl || !Array.isArray(tl.clips) || !tl.clips.length || tl.clips.length>80 || !Array.isArray(tl.tracks)||tl.tracks.length>12 || !Array.isArray(tl.captions)||tl.captions.length>300)throw Error('时间线无效');
-      if (tl.clips.reduce((sum, clip) => sum + Number(clip.duration || 0), 0) > 120) throw Error('成片总时长不能超过 120 秒');
+      if (tl.clips.reduce((sum, clip) => sum + Number(clip.duration || 0), 0) > 60) throw Error('成片总时长不能超过 60 秒');
       for(const c of tl.clips) if(!p.shots.some(s=>s.id===c.shotId)||!Number.isFinite(c.duration)||c.duration<0.2||c.duration>15||!Number.isFinite(c.trimIn)||c.trimIn<0||c.trimIn>120)throw Error('片段参数无效');
       for(const t of tl.tracks) if(!p.uploads?.some(u=>u.file===t.file && u.kind==='audio')||![t.start,t.volume].every(Number.isFinite)||t.start<0||t.start>600||t.volume<0||t.volume>2)throw Error('音轨无效');
       for(const c of tl.captions)if(typeof c.text!=='string'||c.text.length>500||!Number.isFinite(c.start)||!Number.isFinite(c.end)||c.start<0||c.end<=c.start||c.end>600)throw Error('字幕参数无效');

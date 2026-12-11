@@ -1,6 +1,6 @@
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { FILM_VIDEO_MODELS, filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
-import { VIBBIT_FLARE_MODEL } from '../shared/vibbitImageModels.js';
+import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
 import { userError, localizeErrors } from './userErrors.js'
 import { createPortal } from 'react-dom';
 import { Icon } from './icons.jsx';
@@ -60,7 +60,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
         story: "",
         duration: 30,
         ratio: "16:9",
-        imageModel: "nano-banana-2.1",
+        imageModel: NANO_BANANA_3_MODEL,
         videoModel: "minimax-h3",
         style: "",
         narrativeStyleId: "",
@@ -68,11 +68,11 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
       try {
         const saved = JSON.parse(readWorkspaceStorage("dgen-film-draft-" + getAuthToken().slice(-12)));
         const style = typeof saved?.style === "string" ? saved.style : defaults.style;
-        // Older drafts saved the previous default even without a user selection.
-        const imageModel = saved?.imageModel === "gpt-image-2.5" && saved.imageModelExplicit !== true
-          ? defaults.imageModel
-          : saved?.imageModel ?? defaults.imageModel;
-        return { ...defaults, ...saved, imageModel, style };
+        const allowedImageModels = ["gpt-image-2.5", NANO_BANANA_3_MODEL];
+        const imageModel = allowedImageModels.includes(saved?.imageModel)
+          ? (saved.imageModel === "gpt-image-2.5" && saved.imageModelExplicit !== true ? defaults.imageModel : saved.imageModel)
+          : defaults.imageModel;
+        return { ...defaults, ...saved, imageModel, videoModel: "minimax-h3", style };
       } catch {
         return defaults;
       }
@@ -81,8 +81,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     [busy, setBusy] = useState(false),
     [lastSynced, setLastSynced] = useState(0);
   const p = project?.id === id ? project : null;
-  const isAdmin = user?.email?.toLowerCase() === "zhangwj159@onewo.com";
-  const selectedVideoModel = isAdmin ? form.videoModel : "minimax-h3";
+  const selectedVideoModel = "minimax-h3";
   const videoResolution = filmVideoResolution(selectedVideoModel, form.videoResolution);
   useEffect(() => {
     if (!user?.id || !project?.id || project.userId !== user.id) return;
@@ -268,11 +267,10 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
                   <ComposerSelect
                     portal
                     label="图片模型"
-                    value={form.imageModel}
+                    value={["gpt-image-2.5", NANO_BANANA_3_MODEL].includes(form.imageModel) ? form.imageModel : NANO_BANANA_3_MODEL}
                     options={[
                       { value: "gpt-image-2.5", label: "Image 2.5" },
-                      { value: VIBBIT_FLARE_MODEL, label: "Image 2.5 Flare (2K)" },
-                      { value: "nano-banana-2.1", label: "Nano Banana 2.1" },
+                      { value: NANO_BANANA_3_MODEL, label: "Nano Banana 3" },
                     ]}
                     onChange={(imageModel) => setForm((current) => ({ ...current, imageModel, imageModelExplicit: true }))}
                   />
@@ -283,7 +281,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
                     portal
                     label="视频模型"
                     value={selectedVideoModel}
-                    options={isAdmin ? FILM_VIDEO_MODELS : FILM_VIDEO_MODELS.filter((option) => option.value === "minimax-h3")}
+                    options={FILM_VIDEO_MODELS.filter((option) => option.value === "minimax-h3")}
                     onChange={(videoModel) => setForm((current) => ({
                       ...current,
                       videoModel,
@@ -304,7 +302,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
               </div>
               <div className="film-create-footer">
               <p className="film-caption">
-                不消耗积分，每天最多创建 5 条，每条最长 2 分钟。
+                不消耗积分，每天最多创建 2 条，每条最长 1 分钟。
               </p>
               <button
                 className="film-primary"
