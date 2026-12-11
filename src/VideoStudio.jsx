@@ -1,3 +1,4 @@
+import { SEEDANCE_MODELS } from '../shared/filmVideoModels.js'
 import { videoCreditCost, videoCreditsPerSecond } from '../shared/modelCredits.js'
 import { userError } from './userErrors.js'
 import VideoCharacterPicker from './VideoCharacterPicker.jsx'
@@ -12,10 +13,7 @@ import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ImagePreview from './ImagePreview.jsx'
 
 const MODELS = [
-  { value: 'doubao-seedance-2-5-260628', label: 'Seedance 2.5', resolutions: ['480p', '720p', '1080p'], maximum: 30, seedance25: true },
-  { value: 'doubao-seedance-2-0-fast-260128', label: 'Seedance 2.0 Fast', resolutions: ['480p', '720p'], maximum: 15 },
-  { value: 'doubao-seedance-2-0-260128', label: 'Seedance 2.0', resolutions: ['480p', '720p', '1080p', '4k'], maximum: 15 },
-  { value: 'doubao-seedance-2-0-mini-260615', label: 'Seedance 2.0 Mini', resolutions: ['480p', '720p'], maximum: 15 },
+  SEEDANCE_MODELS[0],
   { value: 'minimax-h3', label: 'MiniMax H3', resolutions: ['480p', '768p', '1080p'], maximum: 15, minimax: true, aspectRatios: [{ value: 'landscape', label: '横屏' }, { value: 'portrait', label: '竖屏' }, { value: 'square', label: '方屏' }] },
 ]
 
@@ -205,7 +203,7 @@ export default function VideoStudio({ onUserUpdate }) {
     const taskModel = MODELS.find((item) => item.value === task.model)
     setModel(taskModel?.value || MODELS[0].value)
     setReferenceMode(task.referenceMode || 'reference')
-    setResolution(task.resolution || '720p')
+    setResolution((taskModel || MODELS[0]).resolutions.includes(task.resolution) ? task.resolution : '720p')
     setDuration(task.durationSeconds ?? 4)
     setAspectRatio(task.aspectRatio || '16:9')
     setPrompt(task.prompt || '')
@@ -282,7 +280,7 @@ export default function VideoStudio({ onUserUpdate }) {
                     <Icon name="copy" size={14}/>
                   </button>
                 </div>
-                <small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{task.model ? `${MODELS.find((item) => item.value === task.model)?.label || task.model} · ${REFERENCE_MODES[task.referenceMode]?.label || '纯文本'} · ${task.aspectRatio} · ${task.resolution} · ${task.durationSeconds === -1 ? '自动时长' : `${task.durationSeconds}秒`}` : '正在提交任务'}</small>
+                <small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{task.model ? `${MODELS.find((item) => item.value === task.model)?.label || SEEDANCE_MODELS.find((item) => item.value === task.model)?.label || task.model} · ${REFERENCE_MODES[task.referenceMode]?.label || '纯文本'} · ${task.aspectRatio} · ${task.resolution} · ${task.durationSeconds === -1 ? '自动时长' : `${task.durationSeconds}秒`}` : '正在提交任务'}</small>
               </div>
               <div className="waterfall-task-actions video-task-actions">
                 {task.status !== 'COMPLETED' && <span className={task.status === 'FAILED' ? 'failed' : ACTIVE.has(task.status) ? 'running' : ''}>{taskStatus(task)}</span>}
