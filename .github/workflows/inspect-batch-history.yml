@@ -30,16 +30,7 @@ jobs:
               own=[t for t in task if t.get('userId')==owner]
               print('records',len(task),'account',len(own),'types',dict(collections.Counter((str(t.get('surface'))+':'+str(t.get('status'))) for t in own)),'last',max([t.get('createdAt','') for t in own],default=''))
           print('asset count',sum(1 for p in (root/'waterfall-assets').iterdir() if p.is_file()))
-          print('matching backups',[(p.name,p.stat().st_size) for p in root.glob('**/waterfall-tasks.json*') if p.is_file()][:25])
-          import os,sqlite3
-          for base in ['/home/ubuntu','/var/backups','/mnt','/opt','/tmp']:
-              for current,dirs,files in os.walk(base):
-                  depth=len(pathlib.Path(current).parts)-len(pathlib.Path(base).parts)
-                  dirs[:]=[n for n in dirs if n not in {'node_modules','.git','.npm','.cache','waterfall-assets','dist','films','video-assets'} and depth<5]
-                  for name in files:
-                      p=pathlib.Path(current)/name
-                      if ('waterfall-task' in name or re.search(r'(?:17design|dgen|waterfall).*(?:backup|snapshot|tar|zip)',name,re.I)) and p != root/'waterfall-tasks.json':
-                          print('backup candidate',str(p),p.stat().st_size)
+          import sqlite3
           saved={t['id'] for t in json.loads((root/'waterfall-tasks.json').read_text())}
           for db in root.glob('**/knowledge.sqlite'):
               con=sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)
@@ -47,4 +38,10 @@ jobs:
               assets=root/'waterfall-assets'
               candidates=[t for t in traces if t.get('taskId') and t['taskId'] not in saved and any(assets.glob(t['taskId']+'-[0-9].*'))]
               print('account image traces',len(traces),'missing from index with assets',len(candidates),'surfaces',dict(collections.Counter(str(t.get('surface')) for t in candidates)))
+              groups=[]
+              for t in candidates:
+                  files=[p for p in assets.glob(t['taskId']+'-*') if re.fullmatch(re.escape(t['taskId'])+r'-[0-9]+\.(png|webp|jpe?g|gif)',p.name,re.I)]
+                  groups.append((len(files), str(t.get('createdAt',''))[:10]))
+              multi=[x for x in groups if x[0]>1]
+              print('confirmed multi-output groups',len(multi),'images',sum(x[0] for x in multi),'date counts',dict(collections.Counter(x[1] for x in multi)))
           PYREMOTE
