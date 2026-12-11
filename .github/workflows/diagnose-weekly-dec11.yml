@@ -1,4 +1,4 @@
-name: Diagnose December 11 weekly report
+name: Verify December 11 weekly report publication
 on:
   push:
     branches: [ops/weekly-report-dec11]
@@ -8,7 +8,7 @@ jobs:
   report:
     runs-on: ubuntu-latest
     steps:
-      - name: Read report status and classified production errors
+      - name: Verify reviewed report and public HTML
         env:
           DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
         run: |
@@ -18,10 +18,21 @@ jobs:
           ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
           ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 <<'REMOTE'
             set -e
-            git -C /home/ubuntu/17_design rev-parse HEAD
-            sudo systemctl show 17design -p ActiveState -p ActiveEnterTimestamp
-            if test -s /home/ubuntu/17_design/data/weekly-reports/2026-12-11.json; then
-              node -e 'const r=require("/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json"); console.log(JSON.stringify({id:r.id,createdAt:r.createdAt,reviewedAt:r.reviewedAt,sections:r.sections?.length,revision:r.revision}))'
-            else echo 'December 11 report file missing'; fi
-            sudo journalctl -u 17design --since '2026-12-11 00:55:00 UTC' --no-pager -o short-iso | awk '/weekly-report/ {m="other"; if (/未通过发布审核/) m="review rejected"; else if (/模型未返回有效/) m="invalid report schema"; else if (/JSON|Unexpected token|Unexpected end/) m="invalid JSON"; else if (/maxBuffer/) m="git output exceeded buffer"; else if (/Command failed: git/) m="git command failed"; else if (/timeout|timed out|aborted/i) m="timeout or aborted"; else if (/model_not_found|not supported|模型不存在/i) m="model unavailable"; else if (/401|403|429|502|503|504/) {match($0,/(401|403|429|502|503|504)/); m="upstream HTTP " substr($0,RSTART,RLENGTH)}; print $1,m; n++} END {print "weekly-report errors:",n+0}'
+            for attempt in $(seq 1 55); do
+              if test -s /home/ubuntu/17_design/data/weekly-reports/2026-12-11.json; then break; fi
+              sleep 10
+            done
+            node --input-type=module <<'VERIFY'
+            import fs from 'node:fs'
+            import assert from 'node:assert/strict'
+            const report = JSON.parse(fs.readFileSync('/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json','utf8'))
+            assert.equal(report.id,'2026-12-11')
+            assert.ok(report.reviewedAt && report.sections?.length)
+            const health = await fetch('https://17design.fun/api/health')
+            assert.equal(health.status,200)
+            const result = await fetch('https://17design.fun/api/weekly-reports/' + report.shareId)
+            assert.equal(result.status,200)
+            assert.ok((await result.text()).includes('版本迭代报告'))
+            console.log(JSON.stringify({id:report.id,reviewedAt:report.reviewedAt,sections:report.sections.length,https:health.status,report:result.status}))
+            VERIFY
           REMOTE
