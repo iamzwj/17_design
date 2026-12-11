@@ -1,6 +1,7 @@
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { FILM_VIDEO_MODELS, filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
 import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
+import { imageCreditCost, videoCreditsPerSecond } from '../shared/modelCredits.js';
 import { userError, localizeErrors } from './userErrors.js'
 import { createPortal } from 'react-dom';
 import { Icon } from './icons.jsx';
@@ -81,8 +82,20 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     [busy, setBusy] = useState(false),
     [lastSynced, setLastSynced] = useState(0);
   const p = project?.id === id ? project : null;
+  const selectedImageModel = ["gpt-image-2.5", NANO_BANANA_3_MODEL].includes(form.imageModel) ? form.imageModel : NANO_BANANA_3_MODEL;
   const selectedVideoModel = "minimax-h3";
   const videoResolution = filmVideoResolution(selectedVideoModel, form.videoResolution);
+  const imgCost = imageCreditCost(selectedImageModel, 1);
+  const vidRate = videoCreditsPerSecond(selectedVideoModel, videoResolution);
+  const minEstimate = 4 * imgCost + 15 * vidRate;
+  const maxEstimate = 14 * imgCost + 60 * vidRate;
+  const userCredits = user?.credits ?? 0;
+  const insufficientCredits = userCredits < minEstimate;
+  useEffect(() => {
+    if (project?.creditsUsed > 0) {
+      window.dispatchEvent(new Event("dgen-image-credits-updated"));
+    }
+  }, [project?.creditsUsed]);
   useEffect(() => {
     if (!user?.id || !project?.id || project.userId !== user.id) return;
     try {
@@ -147,7 +160,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     }
   }
   async function createFilm() {
-    if (!form.story.trim() || busy) return;
+    if (!form.story.trim() || busy || insufficientCredits) return;
     const { brandId, skillId, imageModelExplicit, duration, ...filmSettings } = form;
     void brandId; void skillId; void imageModelExplicit; void duration;
     await action("", { ...filmSettings, videoModel: selectedVideoModel, videoResolution, requestId: crypto.randomUUID() });
@@ -302,11 +315,16 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
               </div>
               <div className="film-create-footer">
               <p className="film-caption">
-                不消耗积分，每天最多创建 2 条，每条最长 1 分钟。
+                预计消耗 {minEstimate}–{maxEstimate} 积分（生图 {imgCost} 分/张，视频 {vidRate} 分/秒，重新生成图片暂不计入；当前剩余 {userCredits} 分）。
               </p>
+              {insufficientCredits && (
+                <p className="film-error" role="alert">
+                  积分不足，当前剩余 {userCredits} 分，至少需要约 {minEstimate} 分才能开始生成。
+                </p>
+              )}
               <button
                 className="film-primary"
-                disabled={busy || !form.story.trim()}
+                disabled={busy || !form.story.trim() || insufficientCredits}
               >
                 {busy ? "正在创建…" : "一键生成成片"}
               </button>

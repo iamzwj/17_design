@@ -158,6 +158,28 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     }
     return publicUser(user)
   }
+  function getUserCredits(userId) {
+    const user = store.users.find((item) => item.id === userId)
+    if (!user) return 0
+    if (refreshDailyCredits(user)) save()
+    return user.credits + (user.permanentCredits || 0)
+  }
+  function chargeAvailableCredits(userId, amount) {
+    const user = store.users.find((item) => item.id === userId)
+    if (!user) return { charged: 0, remaining: 0, exhausted: true }
+    refreshDailyCredits(user)
+    const available = user.credits + (user.permanentCredits || 0)
+    const charge = Math.min(available, Math.max(0, Math.round(amount)))
+    if (charge > 0) {
+      const daily = Math.min(user.credits, charge)
+      const permanent = charge - daily
+      user.credits -= daily
+      user.permanentCredits = (user.permanentCredits || 0) - permanent
+      save()
+    }
+    const remaining = user.credits + (user.permanentCredits || 0)
+    return { user: publicUser(user), charged: charge, remaining, exhausted: charge < amount || remaining <= 0 }
+  }
   function issueSession(user, remember) {
     refreshDailyCredits(user)
     const token = randomBytes(32).toString('base64url')
@@ -396,5 +418,5 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     res.json({ count: added.length, replaced: replace })
   })
 
-  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits }
+  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits }
 }

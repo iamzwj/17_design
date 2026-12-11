@@ -500,7 +500,7 @@ app.use('/api/compliance/uploads', express.json({ limit: '18mb' }))
 app.use('/api/knowledge', express.json({ limit: '140mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
 app.use(express.json({ limit: '280mb' }))
-const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits } = installAuth(app, { dataDir: waterfallDataDir, allowTestAccounts: true })
+const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits } = installAuth(app, { dataDir: waterfallDataDir, allowTestAccounts: true })
 const knowledge = installKnowledge(app, { dataDir: waterfallDataDir, requireAuth, requireAdmin, listUsers })
 const skillLibrary = installSkills(app, { dataDir: waterfallDataDir, requireAuth, complete: createSkillCompletion({ request: requestUpstream, text: completionText }) })
 const externalSkills = installExternalSkills(app, { dataDir: waterfallDataDir, requireAuth, warmRecommendations: true })
@@ -2427,7 +2427,7 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
 })
 
 installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
-installFilms(app, { dataDir: waterfallDataDir, requireAuth, analyzeStory: async (story) => {
+installFilms(app, { dataDir: waterfallDataDir, requireAuth, chargeAvailableCredits, getUserCredits, analyzeStory: async (story) => {
   let lastError;
   for (const model of LANGUAGE_MODELS) {
     try {

@@ -1,3 +1,4 @@
+import { imageCreditCost, videoCreditsPerSecond } from '../shared/modelCredits.js';
 import { filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
 import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
 import { filmNarrativePreset } from '../shared/filmNarrativePresets.js';
@@ -14,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fork } from "node:child_process";
-export function installFilms(app, { dataDir, requireAuth, worker = true, prepareContext = async()=>null, analyzeStory }) {
+export function installFilms(app, { dataDir, requireAuth, worker = true, prepareContext = async()=>null, analyzeStory, chargeAvailableCredits, getUserCredits }) {
   const root = path.join(dataDir, "films");
   fs.mkdirSync(root, { recursive: true });
   const archivesDir = path.join(dataDir, 'conversation-archives');
@@ -142,12 +143,13 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     if (b.narrativeStyleId && !narrative) {
       return res.status(400).json({ error: "不支持的叙事风格" });
     }
+    const resolution = filmVideoResolution(b.videoModel, b.videoResolution);
+    const minEstimate = 4 * imageCreditCost(b.imageModel, 1) + 15 * videoCreditsPerSecond(b.videoModel, resolution);
+    if ((req.user.credits ?? 0) < minEstimate)
+      return res.status(402).json({ error: `积分不足，当前剩余 ${req.user.credits ?? 0} 分，至少需要约 ${minEstimate} 分` });
     const context=await prepareContext(req.user,b);
     const existing = read(requestId);
     if (existing) return existing.userId === req.user.id ? res.json({ project: existing }) : res.sendStatus(409);
-    const day = timestamp => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(timestamp);
-    const todayCount = fs.readdirSync(root).map(read).filter(project => project?.userId === req.user.id && day(project.createdAt) === day(Date.now())).length;
-    if (todayCount >= 2) return res.status(429).json({ error: "一键成片每天最多创建 2 条" });
     const p = {
       maxDuration: 60,
       context: narrative ? { ...context, narrative } : context,
@@ -521,7 +523,19 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     const launch = () => {
       child = fork(new URL("./filmWorker.js", import.meta.url), [], {
         env: { ...process.env, FILM_ROOT: root },
-        stdio: "inherit",
+        stdio: ["inherit", "inherit", "inherit", "ipc"],
+      });
+      child.on("message", (msg) => {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "check-credits") {
+          const remaining = getUserCredits ? getUserCredits(msg.userId) : 999999;
+          child.send({ type: "credits-reply", requestId: msg.requestId, remaining });
+        } else if (msg.type === "charge-credits") {
+          const result = chargeAvailableCredits
+            ? chargeAvailableCredits(msg.userId, msg.amount)
+            : { charged: msg.amount, remaining: 999999, exhausted: false };
+          child.send({ type: "credits-reply", requestId: msg.requestId, ...result });
+        }
       });
       child.on("exit", (code) => {
         if (!stopping) {

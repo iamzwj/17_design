@@ -9,6 +9,7 @@ import { SEEDANCE_MODELS, filmVideoResolution, filmOutputDimensions } from '../s
 import { submitSeedanceShot, pollSeedanceShot } from './vibbitVideos.js';
 import sharp from 'sharp';
 import { VIBBIT_IMAGE_MODELS } from '../shared/vibbitImageModels.js';
+import { imageCreditCost, videoCreditCost } from '../shared/modelCredits.js';
 import { submitVibbitImage, pollVibbitImage } from './vibbitImages.js';
 import {prepareFilmAudio,renderFilmTimeline,probe} from './filmEditing.js';
 import { readFilmProject, drainFilmCommands, pendingCommands, beginTask, finishTask, event, taskId, clone, applyCommand } from './filmState.js';
@@ -33,6 +34,30 @@ const exec = promisify(execFile),
     "",
   );
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pendingCreditRequests = new Map();
+let creditRequestSeq = 0;
+process.on('message', (msg) => {
+  if (!msg || typeof msg !== 'object' || msg.type !== 'credits-reply') return;
+  const pending = pendingCreditRequests.get(msg.requestId);
+  if (!pending) return;
+  pendingCreditRequests.delete(msg.requestId);
+  clearTimeout(pending.timer);
+  pending.resolve(msg);
+});
+function requestParentCredits(type, payload) {
+  if (typeof process.send !== 'function') {
+    return Promise.resolve({ remaining: 999999, charged: payload?.amount || 0, exhausted: false });
+  }
+  const requestId = `cr-${++creditRequestSeq}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingCreditRequests.delete(requestId);
+      reject(Error('积分服务响应超时'));
+    }, 10000);
+    pendingCreditRequests.set(requestId, { resolve, reject, timer });
+    process.send({ type, requestId, ...payload });
+  });
+}
 const read = (id) =>
   readFilmProject(root,id);
 function save(p) {
@@ -107,9 +132,19 @@ async function generate(p,slot,key,body,file) {
   t.providerId ||= slot[key+'Task'];t.submitting ||= slot[key+'Submitting'];
   const job={id,stage:jobStage,message:`正在制作${slot.name||('镜头 '+slot.id)}${key==='video'?'视频':key==='frame'?'首帧':''}`,startedAt:t.startedAt||Date.now(),resourceId:slot.id,version};
   p.activeJobs ||= [];p.activeJobs.push(job);slot[key+'Error']=null;save(p);
+  const isRegeneratedImage = key !== 'video' && (Boolean(slot.billed?.[key]) || (slot.revision || 1) > 1 || Boolean(p.replacement && ['image', 'frame', 'tail'].includes(p.replacement.kind)));
   try {
     if(!t.providerId) {
       if(t.submitting)throw Object.assign(Error('生成提交结果未知，已停止重复提交，请核对供应商任务'),{code:'INPUT'});
+      if ((key === 'video' || !isRegeneratedImage) && p.userId) {
+        const needed = key === 'video'
+          ? videoCreditCost(body.model, body.resolution, Math.max(1, Math.round(Number(body.duration) || 1)))
+          : imageCreditCost(body.model, 1);
+        const { remaining } = await requestParentCredits('check-credits', { userId: p.userId });
+        if (remaining < needed) {
+          throw Object.assign(Error(`积分不足（当前剩余 ${remaining} 分，本步骤约需 ${needed} 分），已暂停制作，充值积分后可继续`), { code: 'INPUT' });
+        }
+      }
       const style = p.settings?.style?.trim() || '';
       t.requestBody = {
         ...body,
@@ -190,8 +225,26 @@ async function generate(p,slot,key,body,file) {
         const response=await fetch(url,{signal:AbortSignal.timeout(120000)});if(!response.ok)throw Error('下载生成文件失败');
         const bytes=Buffer.from(await response.arrayBuffer());if(bytes.length>150*1024*1024)throw Error('生成文件过大');
         const actual=file.replace(/\.(png|mp4)$/,`-${String(t.providerId).replace(/[^a-zA-Z0-9_-]/g,'')}.$1`);
-        if(key==='video') {fs.writeFileSync(path.join(root,p.id,actual),bytes);const meta=await probe(path.join(root,p.id,actual));if(!meta.streams.some(s=>s.codec_type==='video'))throw Error('生成视频无法解码');}
+        let actualVideoSeconds = 0;
+        if(key==='video') {fs.writeFileSync(path.join(root,p.id,actual),bytes);const meta=await probe(path.join(root,p.id,actual));if(!meta.streams.some(s=>s.codec_type==='video'))throw Error('生成视频无法解码');actualVideoSeconds=Math.max(1,Math.round(Number(meta.format?.duration)||Number(body.duration)||1));}
         else {const image=sharp(bytes,{limitInputPixels:50000000});const meta=await image.metadata();if(!meta.width||!meta.height)throw Error('生成图片无法解码');await image.rotate().png().toFile(path.join(root,p.id,actual));if(meta.format!=='png')fs.writeFileSync(path.join(root,p.id,actual.replace(/\.png$/,`.original.${meta.format==='jpeg'?'jpg':meta.format}`)),bytes);}
+        if (p.userId) {
+          if (key === 'video') {
+            const amount = videoCreditCost(body.model, body.resolution, actualVideoSeconds);
+            if (amount > 0) {
+              const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
+              p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
+            }
+          } else if (!isRegeneratedImage) {
+            slot.billed ||= {};
+            slot.billed[key] = true;
+            const amount = imageCreditCost(body.model, 1);
+            if (amount > 0) {
+              const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
+              p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
+            }
+          }
+        }
         save(p);
         const output={file:actual,url};finishTask(p,t,output);
         if((slot.revision||1)===version && [...p.resources,...p.assets,...p.shots].includes(slot)){slot[key]=output;if(key==='image')slot.output=output;}
