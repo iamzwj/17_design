@@ -26,13 +26,16 @@ jobs:
           const existing = JSON.parse(fs.readFileSync(file,'utf8'))
           assert.equal(existing.id,'2026-12-11')
           assert.ok(existing.shareId)
-          const additions = JSON.parse(Buffer.from("ewogICLnp6/liIblhZHmjaLkuI7mtojogJciOiBbCiAgICB7InRpdGxlIjoi5ZCO5Y+w5Y2h5a+G566h55CGIiwicG9pbnRzIjpbIuaMh+WumueuoeeQhuWRmOWPr+mAieaLqeaIluaLluWFpSBFeGNlbCDooajmoLzlr7zlhaXljaHlr4bjgILliJfooajpu5jorqTlsIblt7LlhZHmjaLorrDlvZXmjpLlnKjliY3pnaLvvIzli77pgInjgIzmnKrkvb/nlKjjgI3lkI7lj6rmmL7npLrmnKrlhZHmjaLljaHlr4bjgIIiLCLljaHlr4bliJfpga7mjKHkuK3pl7TlrZfnrKbjgILmnKrlhZHmjaLorrDlvZXlj6/lpI3liLblrozmlbTljaHlr4bvvIzlt7LlhZHmjaLorrDlvZXmlLbotbflpI3liLblhaXlj6PjgILkuKTnp43nirbmgIHpg73mmL7npLogRC1HZW4g56ev5YiG6Z2i6aKd77yM5YWR5o2i5oiQ5Yqf5ZCO6L+Y5pi+56S66LSm5Y+35ZKM5YWR5o2i5pe26Ze044CCIl19CiAgXSwKICAi5rS75Yqo562W5YiS5LiO55+l6K+G5bqTIjogWwogICAgeyJ0aXRsZSI6IuS7juWcuuaZr+WFpeWPo+W8gOWni+etluWIkiIsInBvaW50cyI6WyLmtLvliqjnrZbliJLpobXmjInml7boioLkuI7luLjnlKjlnLrmma/mj5Dkvpvlv6vmjbflhaXlj6PjgILpgInmi6nlnLrmma/lkI7lj6/lnKjovpPlhaXmoYbooaXlhYXmnKzmrKHmtLvliqjnmoTkv6Hmga/vvIzlho3mj5DkuqTnlJ/miJDmlrnmoYjjgILokKXplIDpg6jlkozlubjnpo/npL7lj6/lnKjmnInlhbPkvr/msJHmnI3liqHml6XjgIHpk7bpvoTmnI3liqHml6XmiJbkuJrkuLvkuLvnkIbkurrnmoTnrZbliJLor7fmsYLkuK3lvJXnlKjmnInmnYPpmZDnmoTotYTmlpnjgIIiXX0sCiAgICB7InRpdGxlIjoi5Zyo5Zue562U5ZCO55Sf5oiQ5bm25LiL6L29IEhUTUwiLCJwb2ludHMiOlsi44CM55Sf5oiQIEhUTUzjgI3mlL7lnKjmtLvliqjnrZbliJLlkoznrZbnlaXlm57nrZTlupXpg6jnmoTmk43kvZzljLrpppbkvY3vvIzlubPml7bljbPlj6/nnIvliLDjgILngrnlh7vlkI7ku6XlvZPliY3lm57nrZTkuLrlhoXlrrnvvIzpu5jorqTnlKjmnYLlv5fpo47mjpLniYjvvIznlJ/miJDlkI7lj6/ku47lm57nrZTmk43kvZzljLrkuIvovb3jgIIiXX0sCiAgICB7InRpdGxlIjoi5YeP5bCR5qOA57Si5Zmq6Z+z5ZKM5q2j5paH5q6L55WZIiwicG9pbnRzIjpbIuaMieaPkOmXruWto+iKguetm+mAieWPguiAg+WGheWuue+8jOaakeacn+a0u+WKqOi/h+a7pOWGrOWto+WGsOmbqui/kOWKqOe9kemhteOAguS6pOS7mOato+aWh+a4heeQhuijuOmcsueahOaVsOWtl+W8leeUqOinkuagh+WSjOeJiOacrOW8leeUqOeijueJh++8jOS/neeVmeato+W4uOeahCBNYXJrZG93biDpk77mjqXlkozku6PnoIHjgIIiXX0KICBdLAogICLlt6Xoo4XnhafliLbkvZwiOiBbCiAgICB7InRpdGxlIjoi6aKE6KeI44CB55Sf5oiQ5LiO5Y6G5Y+yIiwicG9pbnRzIjpbIuacqumAieaLqeS4muWKoeaXtuaYvuekuuW8leWvvOaPkOekuuOAgumAieaLqeS4muWKoeWSjOWFqOi6q+aIluWNiui6q+WQju+8jOaMieW9k+WJjeasvuW8j+WxleekuuekuuS+i+OAguS4iuS8oOW9ouixoeeFp+WQju+8jOeUn+aIkOi0ueeUqOaYvuekuuWcqOaTjeS9nOWMuu+8jOWOhuWPsuiusOW9leWPr+Wbnueci+ato+W8j+e7k+aenOOAgiJdfSwKICAgIHsidGl0bGUiOiLlhajouqvmiJDniYflj6/mtL7nlJ/kuKTnp43ljYrouqvoo4HliIciLCJwb2ludHMiOlsi5bey5pyJ5YWo6Lqr5bel6KOF54Wn5Y+v5Lul5rS+55Sf5Lik56eN5Y2K6Lqr6KOB5YiH77yM6KOB5YiH5Zu+5Zyo5a+55bqU5Y6f5Zu+5LiL5oiQ5a+55bGV56S65bm25o+Q5L6b5LiL6L2977yM5Y6G5Y+y6K6w5b2V6YeM5Lmf5Y+v5p+l55yL44CC6KOB5YiH5peg6ZyA5YaN5Y+R6LW355Sf5Zu+5Lu75Yqh44CCIl19LAogICAgeyJ0aXRsZSI6IuW3peijheeFp+i0qOmHj+mHjeivlSIsInBvaW50cyI6WyLlt6Xoo4XnhafotKjph4/kuI3mu6HmhI/ml7bvvIzlr7nlupTnu5Pmnpzlj6/lhY3otLnph43or5XkuIDmrKHjgILmraTlhaXlj6PkuI7ku47lt7LmnInmiJDniYfoo4Hlh7rljYrouqvlm77mmK/kuKTnp43mk43kvZzjgIIiXX0KICBdLAogICLnlJ/lm77kuI7nlYzpnaIiOiBbCiAgICB7InRpdGxlIjoi5aGr5YaZ6Ieq5a6a5LmJ5a696auYIiwicG9pbnRzIjpbIuaUr+aMgeiHquWumuS5ieWwuuWvuOeahOaooeWei+WcqOWPguaVsOmdouadv+aPkOS+m+WuveOAgemrmOS4pOS4quWDj+e0oOi+k+WFpeahhu+8jOS4remXtOWPr+S4gOmUruS6kuaNouWuvemrmOOAguaPkOS6pOaXtuaMieW9k+WJjeaooeWei+WFgeiuuOeahOWwuuWvuOagoemqjOOAgiJdfSwKICAgIHsidGl0bGUiOiLlv6vmjbfljaHniYfpgInkuK3lr7nlupQgU2tpbGwiLCJwb2ludHMiOlsi54K55Ye75paw6IGK5aSp5b+r5o235Y2h54mH77yM5Lya5oqK55u45bqU5paH5qGI5aGr5YWl6L6T5YWl5qGG77yM55So5oi35LuN5Y+v5L+u5pS55ZCO5YaN5Y+R6YCB44CC5ZOB54mM56S+5Yy66JCl6ZSA5pa55qGI5ZKM5Zu+54mH6L2s5Y+v57yW6L6RIFBQVCDkvJrpgInkuK3lr7nlupQgU2tpbGzvvIxIVE1MIOa8lOekuuaWh+eov+i1sOWGhee9rua1geeoi+OAgiJdfSwKICAgIHsidGl0bGUiOiLliJvkvZznu5PmnpzjgIHlm57nrZTlkozovpPlhaXmoYYiLCJwb2ludHMiOlsi55Sf5oiQ55qE5aqS5L2T5Y+v5LuO6aG16Z2i5ouW5Yiw5pys5Zyw5paH5Lu25aS544CC5a+56K+d5Zue562U5pSv5oyB5riy5p+TIE1hcmtkb3duIOihqOagvOWSjOWIhumalOe6v+OAguWkmuihjOi+k+WFpeWcqOmVv+aWh+ahiOS4i+maj+WGheWuueWinumrmO+8jOacgOmrmOS4uuWOn+mrmOW6pueahOS4pOWAjeOAgiJdfQogIF0KfQo=","base64").toString())
-          const priorCount = existing.sections.reduce((n, section) => n + section.items.length, 0)
-          assert.equal(priorCount,8)
-          assert.deepEqual(existing.sections.map(section => section.title).sort(),Object.keys(additions).sort())
-          const sections = existing.sections.map(section => ({...section,items:[...section.items,...additions[section.title]]}))
-          for (let i=0;i<sections.length;i++) assert.deepEqual(sections[i].items.slice(0,existing.sections[i].items.length),existing.sections[i].items)
-          const report = {...existing,sections,sourceFrom:'2026-12-04',sourceTo:'2026-12-10',bodyUpdatedAt:new Date().toISOString()}
+          const summary = existing.summary.replace('50 云朵积分可兑 100 永久积分，', '')
+          let updatedPoints = 0
+          const sections = existing.sections.map(section => ({...section,items:section.items.map(item => ({...item,points:item.points.map(point => {
+            const updated = point.replace('50 云朵积分可兑换 100 D-Gen 积分，到账积分永久有效。', '到账的 D-Gen 积分永久有效。')
+            if(updated !== point) updatedPoints++
+            return updated
+          })}))}))
+          assert.notEqual(summary,existing.summary)
+          assert.equal(updatedPoints,1)
+          const report = {...existing,summary,sections}
           delete report.html
           const temp = file + '.' + randomUUID()
           fs.writeFileSync(temp, JSON.stringify(report), {mode:0o600})
@@ -52,7 +55,7 @@ jobs:
           assert.match(html,/云朵积分兑换 D-Gen 积分/)
           assert.match(html,/每日赠送积分优先抵扣/)
           for (const term of ['后台卡密管理','在回答后生成并下载 HTML','全身成片可派生两种半身裁切','工装照质量重试','快捷卡片选中对应 Skill','提交统计区间 2026-12-04 至 2026-12-10']) assert.ok(html.includes(term),term)
-          assert.doesNotMatch(html,/朴邻战报|云(?:朵)?卡/)
-          console.log(JSON.stringify({id:report.id,bodyUpdatedAt:report.bodyUpdatedAt,items:18,shareLinkPreserved:true,https:health.status,report:result.status}))
+          assert.doesNotMatch(html,/朴邻战报|云(?:朵)?卡|50\s*云朵积分.{0,24}100/)
+          console.log(JSON.stringify({id:report.id,testRatioRemoved:true,items:18,shareLinkPreserved:true,https:health.status,report:result.status}))
           VERIFY
           REMOTE
