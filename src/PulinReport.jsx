@@ -1004,88 +1004,101 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
       <div className="pr-section">
         <div {...imageDropProps} className={`pr-composer-card${hasBusiness ? ' pr-composer-card-has-demo' : ''}`}>
           <div className="pr-composer-main">
-            {composer.portrait
-              ? <div className="pr-portrait-reference">
-                <input type="file" accept="image/*" hidden onChange={uploadPortrait}/>
-                <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: composer.portrait, title: '人物形象照' })}><img src={composer.portrait} alt="已上传的形象照"/></button>
-                <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" onClick={() => {
-                  updateUniform(current => ({ ...current, composer: { ...current.composer, portrait: '' } }))
-                  setError('')
-                }}>×</button>
-              </div>
-              : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" onChange={uploadPortrait}/></label>}
-            <div className="pr-composer-stack">
-              <div className="pr-composer-row-top">
-                <div className="pr-portrait-business">
-                  <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
-                    if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
-                    updateUniform(current => ({
-                      ...current,
-                      composer: {
-                        ...current.composer,
-                        uniformBusiness: value,
-                        gender: value === 'pulin' || value === '万科物业小黄衫' ? 'female' : '',
-                        uniformColor: 'black',
-                      },
-                    }))
+            <div className="pr-composer-group">
+              <span className="pr-composer-label">人物形象照</span>
+              {composer.portrait
+                ? <div className="pr-portrait-pill">
+                  <input type="file" accept="image/*" hidden onChange={uploadPortrait}/>
+                  <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: composer.portrait, title: '人物形象照' })}><img src={composer.portrait} alt="已上传的形象照"/></button>
+                  <div className="pr-portrait-meta">
+                    <strong>已上传正面形象照</strong>
+                    <small>点击预览 · 支持拖拽更换</small>
+                  </div>
+                  <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" onClick={() => {
+                    updateUniform(current => ({ ...current, composer: { ...current.composer, portrait: '' } }))
                     setError('')
-                  }} portal/>
+                  }}>×</button>
                 </div>
-                {showColor ? <fieldset className="pr-segments" aria-label="职业装颜色">
-                  {uniformColors.map(({ value, label }) => <label key={value}><input type="radio" name="uniform-photo-color" checked={uniformColor === value} onChange={() => {
-                    updateUniform(current => ({ ...current, composer: { ...current.composer, uniformColor: value } }))
-                    setError('')
-                  }}/>{label}</label>)}
-                </fieldset> : showGender && <fieldset className="pr-segments" aria-label="款式">
-                  <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'male' } })) }}/>男款</label>
-                  <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'female' } })) }}/>女款</label>
-                </fieldset>}
+                : <label {...imageDropProps} className="pr-portrait-dropzone">
+                  <span className="pr-upload pr-portrait-upload" aria-hidden="true">＋</span>
+                  <span className="pr-portrait-meta">
+                    <strong>上传人物形象照</strong>
+                    <small>点击选择或拖拽正面照</small>
+                  </span>
+                  <input type="file" accept="image/*" aria-label="上传人物形象照" onChange={uploadPortrait}/>
+                </label>}
+            </div>
+
+            <div className="pr-composer-group">
+              <span className="pr-composer-label">业务与着装</span>
+              <div className="pr-portrait-business">
+                <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
+                  if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
+                  updateUniform(current => ({
+                    ...current,
+                    composer: {
+                      ...current.composer,
+                      uniformBusiness: value,
+                      gender: value === 'pulin' || value === '万科物业小黄衫' ? 'female' : '',
+                      uniformColor: 'black',
+                    },
+                  }))
+                  setError('')
+                }} portal/>
               </div>
-              <div className="pr-composer-row-bottom">
-                {hasBusiness ? <>
-                  <p className="pr-composer-summary" id="uniform-credit-cost">将生成 <b>{visibleSeasons.length}</b> 款全身照 · 消耗 <b>{wardrobeCredits}</b> 分</p>
-                  <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClick={spawnTask}>生成</button>
-                </> : <p className="pr-composer-summary" role="status">请选择业务及相应信息。</p>}
-              </div>
+              {showColor ? <fieldset className="pr-segments pr-segments-full" aria-label="职业装颜色">
+                {uniformColors.map(({ value, label }) => <label key={value}><input type="radio" name="uniform-photo-color" checked={uniformColor === value} onChange={() => {
+                  updateUniform(current => ({ ...current, composer: { ...current.composer, uniformColor: value } }))
+                  setError('')
+                }}/>{label}</label>)}
+              </fieldset> : showGender && <fieldset className="pr-segments pr-segments-full" aria-label="款式">
+                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'male' } })) }}/>男款</label>
+                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'female' } })) }}/>女款</label>
+              </fieldset>}
+            </div>
+
+            <div className="pr-composer-footer">
+              {hasBusiness ? <>
+                <p className="pr-composer-summary" id="uniform-credit-cost">将生成 <b>{visibleSeasons.length}</b> 款全身照 · 消耗 <b>{wardrobeCredits}</b> 分</p>
+                <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClick={spawnTask}>生成</button>
+              </> : <p className="pr-composer-summary" role="status">请选择业务及相应信息。</p>}
             </div>
           </div>
 
           {hasBusiness && (
             <div className="pr-example-tray-wrap">
-              <div className="pr-example-tray">
-                <div className="pr-example-tray-head">
-                  <span>着装示例</span>
-                  <small>点击放大 ↗</small>
-                </div>
-                <div className="pr-example-strip-list">
-                  {visibleSeasons.map(season => {
-                    const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
-                    const styleName = uniformStyleName(season)
-                    const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
-                    const exampleSrc = maleExample
-                      ? maleExample
-                      : showExample
-                        ? (selectedPolo
-                          ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, composer.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`)
-                          : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
-                        : ''
-                    return <div className="pr-example-card" key={season.id}>
-                      <div className="pr-image">
-                        {exampleSrc && (
-                          <button
-                            type="button"
-                            className="pr-photo-preview"
-                            aria-label={`预览${title}示意图`}
-                            onClick={() => setPreview({ url: exampleSrc, title: `${title}（示意图）` })}
-                          >
-                            <img src={exampleSrc} alt={maleExample ? `${title}男款示意图` : `${title}示意图`}/>
-                          </button>
-                        )}
-                      </div>
-                      <span>{styleName}</span>
+              <div className="pr-example-tray-head">
+                <span>着装示例</span>
+                <small>点击放大 ↗</small>
+              </div>
+              <div className={`pr-example-strip-list${visibleSeasons.length === 2 ? ' pr-example-strip-two' : ''}`}>
+                {visibleSeasons.map(season => {
+                  const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
+                  const styleName = uniformStyleName(season)
+                  const title = (selectedPolo ? selectedPolo.brand : composer.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
+                  const exampleSrc = maleExample
+                    ? maleExample
+                    : showExample
+                      ? (selectedPolo
+                        ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, composer.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`)
+                        : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
+                      : ''
+                  return <div className="pr-example-card" key={season.id}>
+                    <div className="pr-image">
+                      {exampleSrc && (
+                        <button
+                          type="button"
+                          className="pr-photo-preview"
+                          aria-label={`预览${title}示意图`}
+                          onClick={() => setPreview({ url: exampleSrc, title: `${title}（示意图）` })}
+                        >
+                          <img src={exampleSrc} alt={maleExample ? `${title}男款示意图` : `${title}示意图`}/>
+                        </button>
+                      )}
                     </div>
-                  })}
-                </div>
+                    <span>{styleName}</span>
+                  </div>
+                })}
               </div>
             </div>
           )}
