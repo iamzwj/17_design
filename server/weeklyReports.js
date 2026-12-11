@@ -287,7 +287,7 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     try { const { html, ...report } = await generate(); res.json({ report }) }
     catch (error) { console.error('weekly-report', error.message); res.status(502).json({ error: '报告生成失败，请稍后重试' }) }
   })
-  app.get('/api/weekly-reports/:shareId', async (req, res) => {
+  app.get(['/weekly-reports/:shareId', '/api/weekly-reports/:shareId'], async (req, res) => {
     if (!/^[a-f0-9-]{36}$/.test(req.params.shareId)) return res.sendStatus(404)
     const report = (await reports()).find(entry => entry.shareId === req.params.shareId)
     if (!report) return res.sendStatus(404)
