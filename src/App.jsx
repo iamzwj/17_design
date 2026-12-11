@@ -1051,6 +1051,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
   }))
   const [initialLoading, setInitialLoading] = useState(true)
   const [serverLoaded, setServerLoaded] = useState(false)
+  const [historyError, setHistoryError] = useState('')
   const [total, setTotal] = useState(0)
   // Start with the latest history, then fetch earlier records in predictable
   // batches as the user scrolls upward.
@@ -1100,8 +1101,14 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
     let timer
     const refresh = async () => {
       try {
-        const result = await listWaterfallTasks(0, visibleLimit)
+        const result = await listWaterfallTasks(0, Math.min(300, visibleLimit))
+        for (let offset = 300; active && offset < Math.min(visibleLimit, result.total); offset += 300) {
+          const page = await listWaterfallTasks(offset, Math.min(300, visibleLimit - offset))
+          result.tasks.push(...page.tasks)
+        }
         if (!active) return
+        setHistoryError('')
+        setServerLoaded(true)
         if (result.user) onUserUpdate(result.user)
         const fetchedTasks = [...(result.tasks || [])].reverse().filter((task) => {
           const belongsToCurrentSession = sessionTaskIds.current.has(task.id) || sessionTaskIds.current.has(task.clientRequestId)
@@ -1156,13 +1163,11 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
         // A transient network failure must not stop polling an in-flight Logo
         // repair and leave its button disabled until the module is reopened.
         console.warn('瀑布流历史刷新失败', err)
+        setHistoryError(userError(err.message) || '加载失败')
         timer = window.setTimeout(refresh, 3_000)
     } finally {
       historyLoadingMore.current = false
-      if (active) {
-        setInitialLoading(false)
-        setServerLoaded(true)
-      }
+      if (active) setInitialLoading(false)
     }
     }
     refresh()
@@ -1366,10 +1371,18 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
     await appendReferences(droppedFiles(event.dataTransfer))
   }
 
-  return <section className="workspace waterfall-workspace">
-    <div className="waterfall-results" ref={resultsRef} onScroll={handleScroll}>
-      {initialLoading ? <div className="waterfall-initial-loading" aria-label="加载任务"><i/><i/><i/></div> : tasks.filter((task) => task.status === 'running' || task.status === 'cancelled' || isFailedWaterfallTask(task) || (task.slots || []).some((slot) => slot.status === 'succeeded')).length === 0 ? <div className="waterfall-empty"><b>开始你的第一组创作</b><span>一次生成多张图片，也可以连续提交多个任务。</span></div> : <div className="waterfall-task-list">
-        {tasks.filter((task) => task.status === 'running' || task.status === 'cancelled' || isFailedWaterfallTask(task) || (task.slots || []).some((slot) => slot.status === 'succeeded')).map((task) => {
+  const visibleTasks = tasks.filter((task) => task.status === 'running' || task.status === 'cancelled' || isFailedWaterfallTask(task) || (task.slots || []).some((slot) => slot.status === 'succeeded'))
+  const showWelcome = !initialLoading && !historyError && visibleTasks.length === 0 && total === 0
+  return <section className={`workspace waterfall-workspace${showWelcome ? ' empty' : ''}`}>
+    <div className="conversation waterfall-results" ref={resultsRef} onScroll={handleScroll}>
+      {historyError && <p role="status" className="composer-note error">批量生图历史暂时无法加载，正在重试。{historyError}</p>}
+      {initialLoading && !visibleTasks.length ? <div className="waterfall-initial-loading" aria-label="加载任务"><i/><i/><i/></div> : showWelcome ? <div className="welcome text-welcome">
+        <div className="text-orb" aria-hidden="true"><Icon name="image" size={38}/></div>
+        <div className="eyebrow">BATCH IMAGE CREATION</div><h1>批量生图</h1>
+        <p>描述或上传参考图，一次生成多张图片，也可以连续提交多组任务。</p>
+      </div> : <div className="waterfall-task-list">
+        {visibleTasks.length === 0 && visibleLimit < total && <button className="secondary-button" type="button" onClick={() => setVisibleLimit((count) => Math.min(count + WATERFALL_HISTORY_PAGE_SIZE, total))}>加载更早的生图记录</button>}
+        {visibleTasks.map((task) => {
           const referenceImages = task.referenceImages || []
           const referencesExpanded = expandedReferenceTaskIds.has(task.id)
           const visibleSlots = (task.slots || []).filter((slot) => slot.status === 'running' || slot.status === 'succeeded')

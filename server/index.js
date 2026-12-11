@@ -402,7 +402,9 @@ function saveVideoTasks() {
 }
 
 function saveWaterfallTasks() {
-  fs.writeFileSync(waterfallStoreFile, JSON.stringify(waterfallTasks.slice(0, 300), null, 2))
+  const temporary = waterfallStoreFile + '.tmp'
+  fs.writeFileSync(temporary, JSON.stringify(waterfallTasks), { mode: 0o600 })
+  fs.renameSync(temporary, waterfallStoreFile)
 }
 
 async function createWaterfallThumbnail(sourcePath, thumbnailPath) {
@@ -455,7 +457,6 @@ function cleanupExpiredFailedTasks() {
   saveWaterfallTasks()
 }
 
-saveWaterfallTasks()
 cleanupExpiredFailedTasks()
 setImmediate(() => { void backfillWaterfallThumbnails() })
 setInterval(cleanupExpiredFailedTasks, 60_000).unref()

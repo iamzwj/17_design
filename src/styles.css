@@ -163,7 +163,6 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 
 .waterfall-workspace { overflow: hidden; }
 .waterfall-results { flex: 1; min-height: 0; overflow-y: auto; padding: 22px max(30px, calc((100% - 850px)/2)) 190px; overscroll-behavior: contain; contain: layout paint; transform: translateZ(0); backface-visibility: hidden; }
-.waterfall-empty { min-height: 52vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: var(--muted); }.waterfall-empty b { color: var(--ink); font: 400 30px var(--dp-font-heading); }.waterfall-empty span { font-size: var(--dp-typography-metadata); }
 .waterfall-initial-loading { min-height: 52vh; display: flex; align-items: center; justify-content: center; gap: 6px; }.waterfall-initial-loading i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); opacity: .28; animation: dot 1s ease-in-out infinite; }.waterfall-initial-loading i:nth-child(2) { animation-delay: .14s; }.waterfall-initial-loading i:nth-child(3) { animation-delay: .28s; }
 .waterfall-task-list { display: grid; gap: 26px; }
 .waterfall-task { padding: 0 0 4px; }
