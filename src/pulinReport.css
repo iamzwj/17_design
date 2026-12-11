@@ -463,7 +463,7 @@
 
 .pr-composer-card.pr-composer-card-has-demo {
   display: grid;
-  grid-template-columns: minmax(250px, 296px) minmax(0, 1fr);
+  grid-template-columns: minmax(270px, 316px) minmax(0, 1fr);
   align-items: stretch;
   gap: 20px;
 }
@@ -471,8 +471,10 @@
 .pr-composer-main {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 14px;
   min-width: 0;
+  height: 100%;
 }
 
 .pr-composer-group {
@@ -493,7 +495,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px;
+  padding: 12px;
   border-radius: 12px;
   min-width: 0;
 }
@@ -518,8 +520,8 @@
 
 .pulin-report.pr-uniform-workspace .pr-composer-main .pr-portrait-upload {
   flex: none;
-  width: 52px;
-  height: 66px;
+  width: 60px;
+  height: 76px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -587,6 +589,7 @@
   height: 40px;
   min-height: 40px;
   width: 100%;
+  max-width: none;
 }
 
 .pr-segments-full {
@@ -661,13 +664,15 @@
 
 .pr-example-strip-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 142px));
+  justify-content: space-between;
   gap: 10px;
   min-width: 0;
 }
 
 .pr-example-strip-list.pr-example-strip-two {
-  grid-template-columns: repeat(2, minmax(0, 160px));
+  grid-template-columns: repeat(2, minmax(0, 142px));
+  justify-content: start;
 }
 
 .pr-example-card {

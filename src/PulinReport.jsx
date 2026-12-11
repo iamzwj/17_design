@@ -1005,7 +1005,6 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
         <div {...imageDropProps} className={`pr-composer-card${hasBusiness ? ' pr-composer-card-has-demo' : ''}`}>
           <div className="pr-composer-main">
             <div className="pr-composer-group">
-              <span className="pr-composer-label">人物形象照</span>
               {composer.portrait
                 ? <div className="pr-portrait-pill">
                   <input type="file" accept="image/*" hidden onChange={uploadPortrait}/>
@@ -1030,7 +1029,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
             </div>
 
             <div className="pr-composer-group">
-              <span className="pr-composer-label">业务与着装</span>
+              <span className="pr-composer-label">选择业务与着装</span>
               <div className="pr-portrait-business">
                 <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
                   if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
