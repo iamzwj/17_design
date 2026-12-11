@@ -1980,8 +1980,14 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         setUploadingImages(false)
         finishTask(requestId)
       }
+      // New material starts a separate review. Text follow-ups stay with the selected review.
       if (uploadedAttachments) await runComplianceConversation(
-        { brand, content, attachments: uploadedAttachments, startedAt, requestId },
+        {
+          brand, content, attachments: uploadedAttachments, startedAt, requestId,
+          ...(!redo && !uploadedAttachments.length && conversation?.id && conversation.brand === brand && {
+            conversationId: conversation.id, history: messagesRef.current,
+          }),
+        },
         { onSave, createRuntime: textTaskRuntime, generate: generatePersistentText, basePrompt: copy.systemPrompt },
       )
       return

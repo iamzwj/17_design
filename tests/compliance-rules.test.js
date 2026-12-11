@@ -37,3 +37,20 @@ test('hard-error gate is open-ended and separates optional site adaptations from
   assert.match(prompt, /推荐项不能升级为硬伤/)
   assert.match(prompt, /最多3条简短小字建议/)
 })
+
+test('Yanxuan visual checks and fixed wording distinguish confirmed issues from uncertain evidence', () => {
+  const prompt = buildComplianceSystemPrompt('yanxuanjia')
+  assert.match(prompt, /TM、™.*错误版本.*硬性问题/)
+  assert.match(prompt, /不带 TM 的正式 Logo/)
+  assert.match(prompt, /无法辨认时仅列待核验/)
+  assert.match(prompt, /万科物业自营房屋改造焕新品牌/)
+  assert.match(prompt, /漏掉“自营”.*列入硬性问题/)
+  assert.doesNotMatch(buildComplianceSystemPrompt('pulin'), /不带 TM 的正式 Logo/)
+})
+
+test('confirmed non-property marketing wording must be carried across turns', () => {
+  const prompt = buildComplianceSystemPrompt('yanxuanjia')
+  assert.match(prompt, /前文确认的业务主体、传播对象和适用口径继续用于本次材料/)
+  assert.match(prompt, /非物业主体业务部门且做对外营销.*物业费赠送.*必须修改.*物业费补贴/)
+  assert.match(prompt, /主体或适用场景不明确时先待核验/)
+})

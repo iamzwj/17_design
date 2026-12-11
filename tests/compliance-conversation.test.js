@@ -32,3 +32,30 @@ test('parallel reviews create independent conversations and complete without ste
     assert.equal(save.textTasks.length, 0)
   }
 })
+
+test('a follow-up reuses its review and sends earlier business context and image evidence', async () => {
+  const saves = []
+  const context = { role: 'user', content: '我们是非物业主体业务部门，对外营销用物业费补贴。原文是物业费赠送。', attachments: [{ kind: 'image', src: '/api/waterfall/assets/qa-review.png' }] }
+  const previous = { role: 'assistant', content: '先前审核结果' }
+  const runtime = { messages: { current: [context, previous] }, active: new Map() }
+  await runComplianceConversation({
+    brand: 'yanxuanjia', content: '那这句必须改吗？', attachments: [], startedAt: '2026-12-11T02:00:00Z',
+    requestId: 'follow-up', conversationId: 'existing-review', history: [context, previous],
+  }, {
+    onSave: (value) => saves.push(structuredClone(value)),
+    createRuntime(id) { assert.equal(id, 'existing-review'); return runtime },
+    basePrompt: '审核',
+    async generate(kind, id, payload) {
+      assert.equal(kind, 'compliance')
+      assert.equal(id, 'follow-up')
+      assert.equal(payload.messages.length, 3)
+      assert.equal(payload.messages[0].content[0].text.includes('非物业主体'), true)
+      assert.equal(payload.messages[0].content[1].image_url.url, context.attachments[0].src)
+      assert.deepEqual(payload.messages[1], previous)
+      assert.match(payload.messages[2].content[0].text, /必须改吗/)
+      return { content: '硬性问题：将物业费赠送改为物业费补贴。' }
+    },
+  })
+  assert.ok(saves.every((save) => save.id === 'existing-review' && !save.openNew && !save.title))
+  assert.equal(saves.at(-1).messages.length, 4)
+})
