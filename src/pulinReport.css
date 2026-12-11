@@ -464,17 +464,15 @@
 .pr-composer-card.pr-composer-card-has-demo {
   display: grid;
   grid-template-columns: minmax(270px, 316px) minmax(0, 1fr);
-  align-items: stretch;
+  align-items: start;
   gap: 20px;
 }
 
 .pr-composer-main {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 14px;
   min-width: 0;
-  height: 100%;
 }
 
 .pr-composer-group {
@@ -604,8 +602,6 @@
 }
 
 .pr-composer-footer {
-  margin-top: auto;
-  padding-top: 4px;
   display: grid;
   gap: 10px;
 }
