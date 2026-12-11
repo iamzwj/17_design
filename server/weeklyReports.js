@@ -287,6 +287,38 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     try { const { html, ...report } = await generate(); res.json({ report }) }
     catch (error) { console.error('weekly-report', error.message); res.status(502).json({ error: '报告生成失败，请稍后重试' }) }
   })
+  app.get('/weekly-reports', async (_req, res) => {
+    const published = (await reports()).filter(report => /^[a-f0-9-]{36}$/.test(report.shareId))
+    const entries = published.map((report, index) => `<article>
+      <h2><a href="/weekly-reports/${report.shareId}">${encode(report.from)} 至 ${encode(report.to)}</a>${index === 0 ? ' <span>最新一期</span>' : ''}</h2>
+      ${report.summary ? `<p>${encode(report.summary)}</p>` : ''}
+    </article>`).join('')
+    res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'")
+      .set('X-Robots-Tag', 'noindex, nofollow').set('Cache-Control', 'no-cache')
+      .type('html').send(`<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>版本迭代 · D-Gen 蝶发 AI 工作台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f2f5f8; color: #0f172a; font: 16px/1.65 system-ui, sans-serif; }
+  main { width: min(100% - 2rem, 54rem); margin: clamp(1.5rem, 6vw, 4rem) auto; border-top: 4px solid #174fae; }
+  header { padding: 1.5rem 0; }
+  header p, h1, h2 { margin: 0; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); }
+  h2 { font-size: 1.125rem; }
+  article { border-top: 1px solid #bdcad9; padding: 1.25rem 0; }
+  article p { margin: .5rem 0 0; color: #435468; overflow-wrap: anywhere; }
+  a { color: #174fae; text-underline-offset: .2em; }
+  h2 span { color: #435468; font-size: .8rem; font-weight: 500; margin-inline-start: .4rem; }
+</style>
+</head>
+<body><main><header><p>D-Gen 蝶发 AI 工作台</p><h1>版本迭代</h1></header>
+${entries || '<p>暂无版本迭代报告。</p>'}
+</main></body></html>`)
+  })
   app.get(['/weekly-reports/:shareId', '/api/weekly-reports/:shareId'], async (req, res) => {
     if (!/^[a-f0-9-]{36}$/.test(req.params.shareId)) return res.sendStatus(404)
     const report = (await reports()).find(entry => entry.shareId === req.params.shareId)

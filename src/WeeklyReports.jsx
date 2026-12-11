@@ -54,7 +54,7 @@ export default function WeeklyReports({ copyLink }) {
     {reports === null && !error && <p role="status">正在加载报告…</p>}
     {reports?.length === 0 && <p>暂无迭代报告。</p>}
     {reports?.map(report => {
-      const url = '/api/weekly-reports/' + report.shareId
+      const url = '/weekly-reports/' + report.shareId
       return <article key={report.id}>
         <div><h2>{report.from} 至 {report.to}</h2><p>{report.summary}</p></div>
         <div className="weekly-report-actions">
