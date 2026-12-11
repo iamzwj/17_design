@@ -1,0 +1,34 @@
+name: Read batch image history status
+on:
+  push:
+    branches: [ops/weekly-report-dec11]
+    paths: [.github/workflows/inspect-batch-history.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Count saved history and inspect recoverable files
+        env:
+          DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 python3 - <<'PYREMOTE'
+          import pathlib, json, collections, datetime, re
+          root=pathlib.Path('/home/ubuntu/17_design/data')
+          owner=next(u['id'] for u in json.loads((root/'auth.json').read_text())['users'] if u['email'].lower()=='zhangwj159@onewo.com')
+          for p in sorted(root.glob('*waterfall*')):
+              if not p.is_file(): continue
+              print('file',p.name,p.stat().st_size,datetime.datetime.fromtimestamp(p.stat().st_mtime,datetime.timezone.utc).isoformat())
+              try: task=json.loads(p.read_text())
+              except ValueError: print('invalid JSON'); continue
+              if not isinstance(task,list):continue
+              own=[t for t in task if t.get('userId')==owner]
+              print('records',len(task),'account',len(own),'types',dict(collections.Counter((str(t.get('surface'))+':'+str(t.get('status'))) for t in own)),'last',max([t.get('createdAt','') for t in own],default=''))
+          print('asset count',sum(1 for p in (root/'waterfall-assets').iterdir() if p.is_file()))
+          print('matching backups',[(p.name,p.stat().st_size) for p in root.glob('**/waterfall-tasks.json*') if p.is_file()][:25])
+          PYREMOTE
