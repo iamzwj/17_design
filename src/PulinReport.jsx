@@ -164,7 +164,7 @@ export async function resumePulinReportTasks(taskId) {
   const current = taskStates.get(owner)
   window.dispatchEvent(new CustomEvent('pulin-report-status', { detail: { id: taskId, status: (current.reportStatus === 'running' || Object.values(current.cards || {}).some(card => card.status === 'running')) ? 'running' : 'idle' } }))
 }
-const uniformVersion = (id, pulin, generic) => generic && /^(summer|generic-long|spring)(-half)?$/.test(id) ? 5 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : id.startsWith('yanxuan-long') ? 4 : 3
+const uniformVersion = (id, pulin, generic) => generic && /^(summer|generic-long|spring)(-half)?$/.test(id) ? 5 : pulin && id.startsWith('summer') ? 6 : id.startsWith('vanke-') ? 6 : id.startsWith('yanxuan-') ? 4 : 3
 
 async function finish(id, taskId, owner) {
   if (active.has(taskId)) return
