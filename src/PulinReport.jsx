@@ -32,10 +32,10 @@ const genericStyles = [
 const genericHalfStyles = genericStyles.map(style => ({ ...style, id: `${style.id}-half`, half: true }))
 function vankeExampleUrl(id, gender) {
   const file = gender === 'male' ? id.replace('vanke-', 'vanke-male-') : id
-  return `/uniform-examples/${file}.webp`
+  return `/uniform-examples/${file}.webp?v=badge-7`
 }
 const vankeNameplate = 'vanke-nameplate.png'
-const yanxuanFullBadge = { file: 'yanxuan-logo.png', x: 0.575, y: 0.25, width: 0.08 }
+const yanxuanFullBadge = { file: 'yanxuan-logo.png', x: 0.585, y: 0.292, width: 0.085 }
 
 const poloUniforms = [
   { business: '研选家POLO衫', brand: '研选家', prefix: 'yanxuan', logo: 'yanxuan-logo.png' },
@@ -211,7 +211,7 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
   const accessory = isVanke
     ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，严格复现第二张参考图头顶的黑色网状发网及紧贴发髻两侧的黄绿色黑边缎带发饰（发饰样式必须与第二张图完全一致，禁止画成大蝴蝶结或带花瓣的植物花朵），正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
     : polo
-    ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : `${polo.logo === yanxuanFullBadge.file ? 57.5 : 59}%、纵向 25%`}（从左上角算起）。`
+    ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '58.5%、纵向 29%'}（从左上角算起）。`
     : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
     ? '使用女款制服。领口只佩戴第二张参考图样式的柔和浅橙色（与朴邻浅橙色领带一致的温和亮浅橙色，带细微织纹，不要刺眼荧光橙、偏黄卡其色或暗淡灰褐）领花：尺寸适中偏小巧精致（不显宽大夸张），两片交叠向下的尖角自然垂坠在领口下方（穿西装外套时领花位于西装领口内侧，两侧边缘被西装翻领自然遮住一部分，禁止压在西装翻领外面），第三张图是同一枚领花圆徽的近照，仅作为圆徽的轮廓、底色与图案依据。徽面为哑光浅米色，中央为深灰色向右飞鸟剪影，保留原图的鸟喙、展开双翼和尖尾。不改画为圆点、眼形、空心圆或其他图案。圆徽保持小巧、不放大圆徽，位置固定于双尖领花的顶部中央。禁止长领带和横向蝴蝶结。'
     : maleUniformAccessory(season.id)
@@ -311,6 +311,13 @@ async function teamIdentityReference(source, index) {
   ctx.fillText(`人物 ${index + 1} / 同一人的原图与上半身细节`, 35, 65)
   return canvas.toDataURL('image/jpeg', .95)
 }
+function isShirtFabricPixel(red, green, blue, alpha, yellowShirt) {
+  if (alpha !== 255) return false
+  return yellowShirt
+    ? red >= 165 && green >= 145 && red >= green && red - green <= 38 && green - blue >= 28
+    : blue >= red + 7 && blue >= green + 4 && blue <= 150
+}
+
 function isUniformBadgeFabric(data, yellowShirt) {
   for (let pixel = 0; pixel < data.length; pixel += 4) {
     const red = data[pixel]
@@ -322,6 +329,58 @@ function isUniformBadgeFabric(data, yellowShirt) {
     if (!matchesFabric || data[pixel + 3] !== 255) return false
   }
   return true
+}
+
+function detectShirtChest(context, width, height, yellowShirt) {
+  const yStart = Math.floor(height * 0.14)
+  const yEnd = Math.floor(height * 0.62)
+  const xBandStart = Math.floor(width * 0.42)
+  const xBandEnd = Math.ceil(width * 0.58)
+  const bandData = context.getImageData(xBandStart, yStart, xBandEnd - xBandStart, yEnd - yStart).data
+  const bandWidth = xBandEnd - xBandStart
+  const rowHasShirt = []
+  for (let row = 0; row < yEnd - yStart; row++) {
+    let hits = 0
+    for (let col = 0; col < bandWidth; col++) {
+      const idx = (row * bandWidth + col) * 4
+      if (isShirtFabricPixel(bandData[idx], bandData[idx + 1], bandData[idx + 2], bandData[idx + 3], yellowShirt)) hits++
+    }
+    rowHasShirt.push(hits >= bandWidth * 0.45)
+  }
+  let bestTop = -1, bestBot = -1, curTop = -1, gap = 0
+  for (let row = 0; row < rowHasShirt.length; row++) {
+    if (rowHasShirt[row]) {
+      if (curTop === -1) curTop = row
+      gap = 0
+      if (row - curTop > bestBot - bestTop) { bestTop = curTop; bestBot = row }
+    } else if (curTop !== -1) {
+      gap++
+      if (gap > 4) { curTop = -1; gap = 0 }
+    }
+  }
+  if (bestTop < 0 || (bestBot - bestTop) < height * 0.16) return null
+  const shirtH = bestBot - bestTop
+  const chestY = yStart + bestTop + Math.round(shirtH * (yellowShirt ? 0.24 : 0.225))
+  const xScanStart = Math.floor(width * 0.20)
+  const xScanEnd = Math.ceil(width * 0.80)
+  const rowData = context.getImageData(xScanStart, chestY, xScanEnd - xScanStart, 1).data
+  let spanLeft = -1, spanRight = -1, curLeft = -1, xGap = 0
+  for (let col = 0; col < xScanEnd - xScanStart; col++) {
+    const idx = col * 4
+    const hit = isShirtFabricPixel(rowData[idx], rowData[idx + 1], rowData[idx + 2], rowData[idx + 3], yellowShirt)
+    if (hit) {
+      if (curLeft === -1) curLeft = col
+      xGap = 0
+      if (col - curLeft > spanRight - spanLeft) { spanLeft = curLeft; spanRight = col }
+    } else if (curLeft !== -1) {
+      xGap++
+      if (xGap > 4) { curLeft = -1; xGap = 0 }
+    }
+  }
+  if (spanLeft < 0 || (spanRight - spanLeft) < width * 0.25) return null
+  const xLeft = (xScanStart + spanLeft) / width
+  const xRight = (xScanStart + spanRight) / width
+  return { center: (xLeft + xRight) / 2, span: xRight - xLeft, chestY: chestY / height }
 }
 
 async function cropPortraitPhoto(url, half, poloLogo) {
@@ -340,13 +399,36 @@ async function cropPortraitPhoto(url, half, poloLogo) {
   const context = canvas.getContext('2d')
   context.drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height)
   if (poloLogo) {
-    const badges = poloLogo === vankeNameplate
+    const isYellow = poloLogo === vankeNameplate
+    const chest = !half ? detectShirtChest(context, canvas.width, canvas.height, isYellow) : null
+    const badges = isYellow
       ? [
-          { file: 'vanke-shield.png', x: half ? 0.36 : 0.45, y: half ? 0.65 : 0.252, width: half ? 0.093 : 0.053 },
-          { file: poloLogo, x: half ? 0.64 : 0.558, y: half ? 0.63 : 0.248, width: half ? 0.12 : 0.069 },
+          {
+            file: 'vanke-shield.png',
+            x: half ? 0.36 : chest ? chest.center - 0.15 * chest.span : 0.448,
+            y: half ? 0.65 : chest ? chest.chestY : 0.285,
+            width: half ? 0.093 : chest ? Math.min(0.062, Math.max(0.048, chest.span * 0.132)) : 0.055,
+          },
+          {
+            file: poloLogo,
+            x: half ? 0.64 : chest ? chest.center + 0.16 * chest.span : 0.562,
+            y: half ? 0.63 : chest ? chest.chestY - 0.004 : 0.281,
+            width: half ? 0.12 : chest ? Math.min(0.08, Math.max(0.062, chest.span * 0.17)) : 0.072,
+          },
         ]
-      : !half && poloLogo === yanxuanFullBadge.file ? [yanxuanFullBadge]
-      : [{ file: poloLogo, x: half ? 0.67 : 0.59, y: half ? 0.61 : 0.25, width: half ? 0.135 : 0.08 }]
+      : !half && poloLogo === yanxuanFullBadge.file
+        ? [{
+            ...yanxuanFullBadge,
+            x: chest ? chest.center + 0.19 * chest.span : yanxuanFullBadge.x,
+            y: chest ? chest.chestY : yanxuanFullBadge.y,
+            width: chest ? Math.min(0.092, Math.max(0.072, chest.span * 0.19)) : yanxuanFullBadge.width,
+          }]
+        : [{
+            file: poloLogo,
+            x: half ? 0.67 : chest ? chest.center + 0.19 * chest.span : 0.585,
+            y: half ? 0.61 : chest ? chest.chestY : 0.292,
+            width: half ? 0.135 : chest ? Math.min(0.092, Math.max(0.072, chest.span * 0.19)) : 0.085,
+          }]
     const logos = await Promise.all(badges.map(({ file }) => loadImage(`/uniform-examples/${file}${file === vankeNameplate ? '?v=5' : ''}`)))
     context.imageSmoothingQuality = 'high'
     const placements = badges.map((badge, i) => {
@@ -978,7 +1060,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                     ? maleExample
                     : showExample
                       ? (selectedPolo
-                        ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-6' : 'untucked-2'}`
+                        ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-7' : 'untucked-3'}`
                         : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`)
                       : ''
                   return <div className="pr-example-card" key={season.id}>
@@ -1228,7 +1310,7 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
           <div className="pr-image">{photo
             ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
             : card?.status === 'running' ? <span>正在生成…</span>
-              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-6' : 'untucked-2'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
+              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? `/uniform-examples/${season.id}.webp?v=${selectedPolo.prefix === 'vanke' ? 'nameplate-7' : 'untucked-3'}` : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
           </div>
           {(maleExample || (showExample)) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
           {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
