@@ -1,0 +1,78 @@
+name: Restore verified batch image outputs
+on:
+  push:
+    branches: [ops/weekly-report-dec11]
+    paths: [.github/workflows/restore-verified-batch.yml]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore only owned multi-output groups and verify public health
+        env:
+          DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 bash -s <<'REMOTE'
+          set -euo pipefail
+          exec 9>/tmp/17design-deploy.lock
+          flock -w 100 -x 9
+          cd /home/ubuntu/17_design
+          grep -q 'renameSync(temporary, waterfallStoreFile)' server/index.js
+          grep -q '原提示词和生成参数缺失' src/App.jsx
+          sudo systemctl stop 17design
+          trap 'sudo systemctl start 17design' EXIT
+          python3 - <<'PYREMOTE'
+          import pathlib,json,datetime,os,re,sqlite3,collections,uuid,shutil
+          root=pathlib.Path('/home/ubuntu/17_design/data')
+          path=root/'waterfall-tasks.json'
+          assets=root/'waterfall-assets'
+          owner=next(u['id'] for u in json.loads((root/'auth.json').read_text())['users'] if u['email'].lower()=='zhangwj159@onewo.com')
+          saved=json.loads(path.read_text())
+          assert isinstance(saved,list) and saved
+          existing={t['id'] for t in saved}
+          recovered=[]
+          for db in root.glob('**/knowledge.sqlite'):
+              con=sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)
+              traces=[json.loads(row[0]) for row in con.execute("SELECT json FROM traces WHERE json_extract(json,'$.userId')=? AND json_extract(json,'$.tool')='image'",(owner,))]
+              for t in traces:
+                  task=t.get('taskId') or ''
+                  if not re.fullmatch(r'[0-9a-f-]{36}',task) or task in existing:continue
+                  slots=[]
+                  for f in assets.glob(task+'-*'):
+                      hit=re.fullmatch(re.escape(task)+r'-([0-9]+)\.(png|webp|jpe?g|gif)',f.name,re.I)
+                      if not hit or not f.is_file() or f.is_symlink() or not f.stat().st_size:continue
+                      idx=int(hit[1])
+                      thumb=assets/(task+'-'+str(idx)+'.thumb.webp')
+                      slot={'status':'succeeded','phase':'completed','url':'/api/waterfall/assets/'+f.name}
+                      if thumb.is_file():slot['thumbnailUrl']='/api/waterfall/assets/'+thumb.name
+                      slots.append((idx,slot))
+                  if len({idx for idx,_ in slots})<2:continue
+                  created=t.get('createdAt') or ''
+                  datetime.datetime.fromisoformat(created.replace('Z','+00:00'))
+                  by_index=dict(slots)
+                  records=[by_index.get(idx,{'status':'cancelled'}) for idx in range(max(by_index)+1)]
+                  recovered.append({'id':task,'userId':owner,'surface':'waterfall','restoredHistory':True,'prompt':'','model':t.get('model'),'count':len(records),'status':'succeeded','createdAt':created,'updatedAt':created,'completedAt':created,'referenceImages':[],'slots':records})
+                  existing.add(task)
+          assert recovered or any(t.get('restoredHistory') and t.get('userId')==owner for t in saved), 'No verified recoverable rows'
+          if recovered:
+              backup=root/'history-recovery-backups'
+              backup.mkdir(mode=0o700,exist_ok=True)
+              shutil.copy2(path,backup/('waterfall-tasks-'+str(uuid.uuid4())+'.json'))
+              temp=path.with_name(path.name+'.restore')
+              fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+              with os.fdopen(fd,'w') as f:
+                  json.dump(saved+recovered,f,ensure_ascii=False,separators=(',',':'))
+                  f.flush()
+                  os.fsync(f.fileno())
+              temp.replace(path)
+          print(json.dumps({'restoredGroups':len(recovered),'restoredImages':sum(s['status']=='succeeded' for t in recovered for s in t['slots']),'existingGroups':len(saved),'totalGroupsAfter':len(saved)+len(recovered)}))
+          PYREMOTE
+          sudo systemctl start 17design
+          trap - EXIT
+          REMOTE
+          curl --fail --silent --show-error --max-time 15 --retry 5 --retry-all-errors --retry-delay 2 https://17design.fun/api/health -o /dev/null
