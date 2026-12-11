@@ -19,7 +19,7 @@ jobs:
           ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 <<'REMOTE'
             set -e
             for attempt in $(seq 1 55); do
-              if test -s /home/ubuntu/17_design/data/weekly-reports/2026-12-11.json; then break; fi
+              if node -e 'try {process.exit(require("/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json").correctionRevision === 1 ? 0 : 1)} catch {process.exit(1)}'; then break; fi
               sleep 10
             done
             node --input-type=module <<'VERIFY'
@@ -27,12 +27,16 @@ jobs:
             import assert from 'node:assert/strict'
             const report = JSON.parse(fs.readFileSync('/home/ubuntu/17_design/data/weekly-reports/2026-12-11.json','utf8'))
             assert.equal(report.id,'2026-12-11')
+            assert.equal(report.correctionRevision,1)
             assert.ok(report.reviewedAt && report.sections?.length)
             const health = await fetch('https://17design.fun/api/health')
             assert.equal(health.status,200)
             const result = await fetch('https://17design.fun/api/weekly-reports/' + report.shareId)
             assert.equal(result.status,200)
-            assert.ok((await result.text()).includes('版本迭代报告'))
+            const html = await result.text()
+            assert.ok(html.includes('版本迭代报告'))
+            assert.match(html,/云朵积分兑换\s*D-Gen\s*积分/i)
+            assert.doesNotMatch(html,/朴邻战报|云(?:朵)?卡/)
             console.log(JSON.stringify({id:report.id,reviewedAt:report.reviewedAt,sections:report.sections.length,https:health.status,report:result.status}))
             VERIFY
           REMOTE
